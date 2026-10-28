@@ -12,17 +12,16 @@ void main() {
     await FirebaseBootstrap.initialize();
   });
 
-  testWidgets('muestra pantalla de login en modo demo', (tester) async {
+  testWidgets('muestra pantalla de login', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(const ProviderScope(child: FinanzasApp()));
-    // Un frame para auth loading → redirect a login; otro para pintar.
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text(AppConstants.appName), findsWidgets);
-    expect(find.text('Iniciar sesión'), findsOneWidget);
+    expect(find.text('Bienvenido'), findsOneWidget);
     expect(find.text('Entrar'), findsOneWidget);
   });
 }

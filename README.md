@@ -87,6 +87,13 @@ flutter analyze
 flutter test
 ```
 
+## Publicación en tiendas
+
+Guía paso a paso: [`docs/STORE_RELEASE.md`](docs/STORE_RELEASE.md)
+
+- Privacidad: https://rp-one-7936a.web.app/privacy.html
+- Bundle / Application ID: `com.rpone`
+
 ## Licencia
 
 Uso privado del propietario del proyecto.

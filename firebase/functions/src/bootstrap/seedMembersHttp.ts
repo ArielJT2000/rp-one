@@ -35,6 +35,47 @@ export const seedMembersHttp = onRequest(
       {merge: true},
     );
 
+    const businesses = [
+      {
+        id: "biz_comidas",
+        name: "Pepsi",
+        legalName: "Inversiones Jesus Roberto y Roberto S de RL",
+        rtn: "05019010335701",
+        type: "foodService",
+      },
+      {
+        id: "biz_tortilleria",
+        name: "Tortillería",
+        legalName: "Inversiones JARGU",
+        rtn: "05019025293086",
+        type: "tortilleria",
+      },
+      {
+        id: "biz_sigua",
+        name: "Sigua",
+        legalName: "Inversiones Jesus Roberto y Roberto S de RL",
+        rtn: "05019010335701",
+        type: "sigua",
+      },
+    ] as const;
+
+    for (const b of businesses) {
+      await db.doc(`companies/${COMPANY_ID}/businesses/${b.id}`).set(
+        {
+          ...b,
+          companyId: COMPANY_ID,
+          address: "San Pedro Sula, Cortés",
+          phone: "+504 9991-9145",
+          email: "rpone@rpone.app",
+          currencyCode: "HNL",
+          active: true,
+          updatedAt: FieldValue.serverTimestamp(),
+          createdAt: FieldValue.serverTimestamp(),
+        },
+        {merge: true},
+      );
+    }
+
     const listed = await auth.listUsers(1000);
     const out: Array<{email: string; role: string; uid: string}> = [];
 

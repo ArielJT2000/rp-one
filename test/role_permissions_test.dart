@@ -22,19 +22,23 @@ void main() {
         RolePermissions.has(AppRole.cashier, AppPermission.createIncome),
         isTrue,
       );
+      expect(
+        RolePermissions.has(AppRole.cashier, AppPermission.editFinanceEntries),
+        isTrue,
+      );
     });
 
-    test('contador ve reportes y auditoría, no crea ingresos', () {
+    test('admin ve totales y puede modificar, sin ajustes de sistema', () {
       expect(
-        RolePermissions.has(AppRole.accountant, AppPermission.viewReports),
+        RolePermissions.has(AppRole.admin, AppPermission.viewFinancialTotals),
         isTrue,
       );
       expect(
-        RolePermissions.has(AppRole.accountant, AppPermission.viewAudit),
+        RolePermissions.has(AppRole.admin, AppPermission.editFinanceEntries),
         isTrue,
       );
       expect(
-        RolePermissions.has(AppRole.accountant, AppPermission.createIncome),
+        RolePermissions.has(AppRole.admin, AppPermission.manageSettings),
         isFalse,
       );
     });

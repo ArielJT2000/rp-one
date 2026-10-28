@@ -63,3 +63,7 @@ firebase/functions/lib/
 **/DerivedData/
 **/android/.gradle/
 **/android/local.properties
+android/key.properties
+**/*.jks
+**/*.keystore
+**/upload-keystore.jks

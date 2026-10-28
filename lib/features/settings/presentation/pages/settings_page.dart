@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/firebase_bootstrap.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../../users/domain/entities/app_role.dart';
@@ -113,6 +115,35 @@ class SettingsPage extends ConsumerWidget {
                 ],
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        _tile(
+          title: 'Versión',
+          subtitle: '1.0.0',
+          icon: Icons.info_outline,
+        ),
+        Material(
+          color: AppColors.panelCard,
+          borderRadius: BorderRadius.circular(16),
+          child: ListTile(
+            leading: const Icon(Icons.privacy_tip_outlined, color: AppColors.brandPrimary),
+            title: const Text(
+              'Privacidad',
+              style: TextStyle(
+                color: AppColors.white,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            subtitle: const Text(
+              'Política de privacidad',
+              style: TextStyle(color: AppColors.panelMuted),
+            ),
+            trailing: const Icon(Icons.open_in_new, color: AppColors.panelMuted, size: 18),
+            onTap: () async {
+              final uri = Uri.parse(AppConstants.privacyPolicyUrl);
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
           ),
         ),
         const SizedBox(height: AppSpacing.lg),

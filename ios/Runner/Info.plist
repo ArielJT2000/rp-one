@@ -26,12 +26,16 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>RP One necesita la cámara para fotografiar comprobantes de pago.</string>
+	<string>RP One necesita la cámara para fotografiar facturas y comprobantes de pago.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>RP One puede guardar comprobantes en tu galería si lo permites.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>RP One necesita acceso a la galería para adjuntar fotos de comprobantes.</string>
+	<string>RP One necesita acceso a la galería para adjuntar fotos de facturas y comprobantes.</string>
+	<key>NSUserNotificationsUsageDescription</key>
+	<string>RP One envía recordatorios de créditos y cobros pendientes.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -41,8 +45,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>

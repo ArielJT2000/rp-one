@@ -1,0 +1,5 @@
+# Copia a key.properties (NO se sube a git) y completa con tu keystore de Play.
+storePassword=TU_STORE_PASSWORD
+keyPassword=TU_KEY_PASSWORD
+keyAlias=rpone
+storeFile=/ruta/absoluta/a/rp-one-upload.jks

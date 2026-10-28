@@ -1,13 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/firebase_bootstrap.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
 import '../../data/demo_business_repository.dart';
+import '../../data/firestore_business_repository.dart';
 import '../../domain/entities/business.dart';
 import '../../domain/repositories/business_repository.dart';
 
 final businessRepositoryProvider = Provider<BusinessRepository>((ref) {
-  // En Fase 1 solo hay repositorio demo; Firestore llega con FlutterFire.
+  final bootstrap = FirebaseBootstrap.current;
+  if (bootstrap.isConfigured && !bootstrap.demoMode) {
+    return FirestoreBusinessRepository();
+  }
   return DemoBusinessRepository();
 });
 
