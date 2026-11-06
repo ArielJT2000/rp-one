@@ -45,15 +45,31 @@ firebase deploy --only hosting --project rp-one-7936a
 
 Secretos en `firebase/functions/.env` (no commitear): `GOOGLE_SERVICE_ACCOUNT_JSON`, `SPREADSHEET_ID_PEPSI`, `SPREADSHEET_ID_TORTILLERIA`, `SPREADSHEET_ID_SIGUA`.
 
-Documentación Sheets: `docs/google-sheets.md`. Estructura Firestore: `docs/firebase-estructura.md`.
+Documentación Sheets: `docs/google-sheets.md`. Estructura Firestore: `docs/firebase-estructura.md`. Costos: `docs/firebase-costos.md`.
 
-### Utilidades HTTP (clave `rp-one-seed-2026`)
+**Excel local:** en el panel (admin+) → Descargar Excel. No depende de Google Sheets.
+
+**Inventario:** Pepsi y Tortillería (nav Inventario). Sync a Sheets: pestaña `Inventario` + `Mes Año inventario`. Sigua no tiene inventario en esta fase.
+
+### Utilidades HTTP (`BOOTSTRAP_KEY` en `firebase/functions/.env`)
+
+Solo **POST**. La clave va en header o body (**nunca** en la URL/`?key=`):
+
+```bash
+# firebase/functions/.env
+BOOTSTRAP_KEY=tu_clave_larga_aqui
+
+curl -X POST "https://us-central1-rp-one-7936a.cloudfunctions.net/seedMembersHttp" \
+  -H "Authorization: Bearer $BOOTSTRAP_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"confirm":true,"adminEmails":["admin@empresa.com"]}'
+```
 
 | Función | Uso |
 |---------|-----|
-| `seedMembersHttp` | Siembra members para usuarios Auth |
-| `wipeFinanceHttp` | Borra incomes/expenses en nube (+ limpia filas de Sheets) |
-| `migrateVentasSheetsHttp` | Encabezados Ventas completos + reescribe filas desde Firestore |
+| `seedMembersHttp` | Siembra compañía/negocios/members (`confirm:true`; `adminEmails` opcionales; resto = cajero) |
+| `wipeFinanceHttp` | Borra incomes/expenses (+ Sheets) — requiere `confirm:true` |
+| `migrateVentasSheetsHttp` | Encabezados Ventas + reescribe filas desde Firestore |
 
 ## Roles y permisos (resumen)
 

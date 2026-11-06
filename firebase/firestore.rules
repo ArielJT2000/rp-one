@@ -23,14 +23,17 @@ service cloud.firestore {
       return isMember(companyId) && roleOf(companyId) in roles;
     }
 
-    // Aislamiento por compañía. Refinar permisos por rol en fases posteriores.
+    function isAuthorOrAdmin(companyId) {
+      return hasRole(companyId, ['superAdmin', 'admin'])
+        || (isMember(companyId)
+            && resource.data.createdByUid == request.auth.uid);
+    }
+
     match /companies/{companyId} {
       allow read: if isMember(companyId);
       allow write: if hasRole(companyId, ['superAdmin', 'admin']);
 
       match /members/{memberId} {
-        // Lectura: el propio rol, o todos si es admin/superAdmin.
-        // Escritura: solo consola Firebase / Admin SDK (no desde la app).
         allow read: if signedIn() && (
           request.auth.uid == memberId
           || hasRole(companyId, ['superAdmin', 'admin'])
@@ -41,6 +44,36 @@ service cloud.firestore {
       match /businesses/{businessId} {
         allow read: if isMember(companyId);
         allow write: if hasRole(companyId, ['superAdmin', 'admin']);
+
+        match /inventory_items/{itemId} {
+          allow read: if isMember(companyId);
+          allow create, update: if isMember(companyId)
+            && request.resource.data.keys().hasAll([
+              'name', 'unit', 'quantityOnHand', 'active'
+            ])
+            && request.resource.data.quantityOnHand is number
+            && request.resource.data.quantityOnHand >= 0;
+          allow delete: if hasRole(companyId, ['superAdmin', 'admin']);
+        }
+
+        match /inventory_movements/{movId} {
+          allow read: if isMember(companyId);
+          allow create: if isMember(companyId)
+            && request.resource.data.keys().hasAll([
+              'itemId', 'type', 'quantity', 'reason', 'createdByUid'
+            ])
+            && request.resource.data.quantity is number
+            && request.resource.data.quantity > 0
+            && request.resource.data.createdByUid == request.auth.uid
+            && (
+              request.resource.data.type in ['in', 'out']
+              || (
+                request.resource.data.type == 'adjust'
+                && hasRole(companyId, ['superAdmin', 'admin'])
+              )
+            );
+          allow update, delete: if false;
+        }
       }
 
       match /accounts/{accountId} {
@@ -50,7 +83,6 @@ service cloud.firestore {
 
       match /transactions/{txId} {
         allow read: if isMember(companyId);
-        // Escrituras sensibles deben ir por Cloud Functions (idempotencia).
         allow create: if false;
         allow update, delete: if false;
       }
@@ -62,25 +94,22 @@ service cloud.firestore {
 
       match /audit_logs/{logId} {
         allow read: if hasRole(companyId, ['superAdmin', 'admin']);
-        allow write: if false; // solo backend
+        allow write: if false;
       }
 
-      // Panel compartido: ingresos / gastos en vivo entre dispositivos.
-      // delete: cualquier miembro (p. ej. reinicio de panel / anulación definitiva).
       match /incomes/{incomeId} {
         allow read: if isMember(companyId);
-        allow create, update, delete: if isMember(companyId);
+        allow create: if isMember(companyId);
+        allow update, delete: if isAuthorOrAdmin(companyId);
       }
 
       match /expenses/{expenseId} {
         allow read: if isMember(companyId);
-        allow create, update, delete: if isMember(companyId);
+        allow create: if isMember(companyId);
+        allow update, delete: if isAuthorOrAdmin(companyId);
       }
 
-      match /{subcollection}/{docId} {
-        allow read: if isMember(companyId);
-        allow write: if hasRole(companyId, ['superAdmin', 'admin']);
-      }
+      // Sin catch-all: rutas desconocidas quedan denegadas (deny-by-default).
     }
 
     match /{document=**} {

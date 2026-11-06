@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../exports/presentation/widgets/download_excel_sheet.dart';
 import '../../../receipts/presentation/providers/receipts_provider.dart';
 import '../../../receipts/presentation/widgets/credit_due_banner.dart';
 import '../../../users/domain/entities/app_role.dart';
@@ -211,6 +212,13 @@ class DashboardPage extends ConsumerWidget {
                 ),
               ],
             ),
+            if (canViewTotals) ...[
+              const SizedBox(height: 12),
+              _SettleActionButton(
+                label: 'Descargar Excel',
+                onTap: () => showDownloadExcelSheet(context),
+              ),
+            ],
             if (canEditEntries) ...[
               const SizedBox(height: 12),
               _SettleActionButton(

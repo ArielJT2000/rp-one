@@ -2,7 +2,7 @@
   "name": "sistema-financiero-functions",
   "description": "Cloud Functions stubs — Sistema financiero multiempresa",
   "engines": {
-    "node": "20"
+    "node": "22"
   },
   "main": "lib/index.js",
   "scripts": {

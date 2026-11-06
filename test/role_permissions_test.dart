@@ -26,6 +26,18 @@ void main() {
         RolePermissions.has(AppRole.cashier, AppPermission.editFinanceEntries),
         isTrue,
       );
+      expect(
+        RolePermissions.has(AppRole.cashier, AppPermission.viewInventory),
+        isTrue,
+      );
+      expect(
+        RolePermissions.has(AppRole.cashier, AppPermission.manageInventory),
+        isTrue,
+      );
+      expect(
+        RolePermissions.has(AppRole.cashier, AppPermission.adjustInventory),
+        isFalse,
+      );
     });
 
     test('admin ve totales y puede modificar, sin ajustes de sistema', () {

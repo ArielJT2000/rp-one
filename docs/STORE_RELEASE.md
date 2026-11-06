@@ -63,8 +63,8 @@ flutter build appbundle --release
 flutter analyze
 flutter test
 cd firebase/functions && npm run build && cd ../..
-# Sembrar negocios/members si es ambiente nuevo:
-# curl ".../seedMembersHttp?key=rp-one-seed-2026"
+# Sembrar negocios/members si es ambiente nuevo (secret BOOTSTRAP_KEY):
+# curl ".../seedMembersHttp?key=$BOOTSTRAP_KEY"
 flutter build web --release && firebase deploy --only hosting --project rp-one-7936a
 ```
 

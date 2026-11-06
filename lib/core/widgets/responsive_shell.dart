@@ -23,6 +23,12 @@ class _NavItem {
 const _navItems = [
   _NavItem('Inicio', Icons.dashboard_outlined, '/dashboard'),
   _NavItem(
+    'Inventario',
+    Icons.inventory_2_outlined,
+    '/inventario',
+    permission: AppPermission.viewInventory,
+  ),
+  _NavItem(
     'Modificar datos',
     Icons.edit_note_outlined,
     '/modificar-datos',
@@ -145,9 +151,7 @@ class ResponsiveShell extends ConsumerWidget {
                     onPressed: () => Scaffold.of(scaffoldContext).openDrawer(),
                   )
                 else if (!onHome)
-                  PanelBackButton(
-                    onPressed: () => context.go('/dashboard'),
-                  )
+                  PanelBackButton(onPressed: () => context.go('/dashboard'))
                 else if (compact)
                   IconButton(
                     visualDensity: VisualDensity.compact,
@@ -159,12 +163,12 @@ class ResponsiveShell extends ConsumerWidget {
                     onHome
                         ? AppConstants.appName
                         : (nav.isEmpty
-                            ? 'RP One'
-                            : nav[selected.clamp(0, nav.length - 1)].label),
+                              ? 'RP One'
+                              : nav[selected.clamp(0, nav.length - 1)].label),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                     overflow: TextOverflow.ellipsis,
                     maxLines: 1,
                   ),
@@ -196,11 +200,10 @@ class ResponsiveShell extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      bootstrap.message ??
-                          'Modo demo: sin conexión remota.',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: AppColors.white,
-                          ),
+                      bootstrap.message ?? 'Modo demo: sin conexión remota.',
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: AppColors.white),
                     ),
                   ),
                 ],
@@ -225,9 +228,9 @@ class ResponsiveShell extends ConsumerWidget {
                   Text(
                     AppConstants.appName,
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: AppColors.white,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -251,8 +254,9 @@ class ResponsiveShell extends ConsumerWidget {
                     color: i == selected
                         ? AppColors.brandPrimary
                         : AppColors.white,
-                    fontWeight:
-                        i == selected ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: i == selected
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
                 selected: i == selected,
@@ -271,10 +275,7 @@ class ResponsiveShell extends ConsumerWidget {
             if (user != null) ...[
               const Divider(color: AppColors.outlineDark),
               ListTile(
-                leading: const Icon(
-                  Icons.logout,
-                  color: AppColors.panelMuted,
-                ),
+                leading: const Icon(Icons.logout, color: AppColors.panelMuted),
                 title: const Text(
                   'Cerrar sesión',
                   style: TextStyle(color: AppColors.white),
@@ -318,10 +319,7 @@ class ResponsiveShell extends ConsumerWidget {
         child: Row(
           children: [
             destinationRail,
-            const VerticalDivider(
-              width: 1,
-              color: AppColors.outlineDark,
-            ),
+            const VerticalDivider(width: 1, color: AppColors.outlineDark),
             Expanded(child: content),
           ],
         ),

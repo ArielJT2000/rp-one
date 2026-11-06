@@ -16,6 +16,8 @@ import '../features/dashboard/presentation/pages/modify_entries_page.dart';
 import '../features/dashboard/presentation/pages/receipt_upload_page.dart';
 import '../features/dashboard/presentation/pages/settle_collection_page.dart';
 import '../features/dashboard/presentation/pages/settle_payable_page.dart';
+import '../features/inventory/presentation/pages/inventory_detail_page.dart';
+import '../features/inventory/presentation/pages/inventory_page.dart';
 import '../features/receipts/presentation/pages/receipt_detail_page.dart';
 import '../features/receipts/presentation/pages/receipts_list_page.dart';
 import '../features/settings/presentation/pages/settings_page.dart';
@@ -38,7 +40,8 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: authRefresh,
     redirect: (context, state) {
       final auth = ref.read(authStateProvider);
-      final loggingIn = state.matchedLocation == '/login' ||
+      final loggingIn =
+          state.matchedLocation == '/login' ||
           state.matchedLocation == '/recovery';
 
       if (auth.isLoading) {
@@ -60,17 +63,13 @@ final goRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/login',
-        pageBuilder: (context, state) => fadeSlidePage(
-          key: state.pageKey,
-          child: const LoginPage(),
-        ),
+        pageBuilder: (context, state) =>
+            fadeSlidePage(key: state.pageKey, child: const LoginPage()),
       ),
       GoRoute(
         path: '/recovery',
-        pageBuilder: (context, state) => fadeSlidePage(
-          key: state.pageKey,
-          child: const RecoveryPage(),
-        ),
+        pageBuilder: (context, state) =>
+            fadeSlidePage(key: state.pageKey, child: const RecoveryPage()),
       ),
       GoRoute(
         path: '/ingreso',
@@ -136,11 +135,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/users',
+            path: '/inventario',
             pageBuilder: (context, state) => NoTransitionPage(
               key: state.pageKey,
-              child: const UsersPage(),
+              child: const InventoryPage(),
             ),
+          ),
+          GoRoute(
+            path: '/users',
+            pageBuilder: (context, state) =>
+                NoTransitionPage(key: state.pageKey, child: const UsersPage()),
           ),
           GoRoute(
             path: '/businesses',
@@ -170,9 +174,14 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/comprobantes/:id',
         pageBuilder: (context, state) => cupertinoPushPage(
           key: state.pageKey,
-          child: ReceiptDetailPage(
-            receiptId: state.pathParameters['id']!,
-          ),
+          child: ReceiptDetailPage(receiptId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/inventario/:id',
+        pageBuilder: (context, state) => cupertinoPushPage(
+          key: state.pageKey,
+          child: InventoryDetailPage(itemId: state.pathParameters['id']!),
         ),
       ),
     ],

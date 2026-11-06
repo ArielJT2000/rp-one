@@ -3,6 +3,14 @@ import {HttpsError, onCall} from "firebase-functions/v2/https";
 import {defineString} from "firebase-functions/params";
 import type {Firestore} from "firebase-admin/firestore";
 
+import {assertActiveMember} from "../auth/member";
+
+const DEFAULT_COMPANY = "company_demo_hn";
+
+function clampStr(value: string, max: number): string {
+  return value.length <= max ? value : value.slice(0, max);
+}
+
 /** Fallback único (legacy). Preferir IDs por negocio. */
 const spreadsheetIdParam = defineString("SPREADSHEET_ID", {
   default: "",
@@ -160,7 +168,7 @@ const MONTH_NAMES_ES = [
   "Diciembre",
 ] as const;
 
-export type MonthSheetKind = "gastos" | "ventas";
+export type MonthSheetKind = "gastos" | "ventas" | "inventario";
 
 /**
  * Pestaña mensual legible, ej. "Octubre 2026 gastos" / "Octubre 2026 ventas".
@@ -288,7 +296,14 @@ function sheetsErrMessage(err: unknown): string {
   );
 }
 
-async function getSheetsClient(
+export function readServiceAccountJson(): string {
+  return (
+    serviceAccountJsonParam.value().trim() ||
+    (process.env.GOOGLE_SERVICE_ACCOUNT_JSON ?? "").trim()
+  );
+}
+
+export async function getSheetsClient(
   serviceAccountJson: string,
 ): Promise<sheets_v4.Sheets> {
   const credentials = parseServiceAccount(serviceAccountJson);
@@ -802,7 +817,7 @@ async function ensureHeaderRow(
 }
 
 /** Una sola lectura ligera de títulos → sheetId (evita A:A en cada sync). */
-async function listSheetIds(
+export async function listSheetIds(
   sheets: sheets_v4.Sheets,
   spreadsheetId: string,
 ): Promise<Map<string, number>> {
@@ -892,27 +907,103 @@ async function ensureGastosForInvoiceDate(
   };
 }
 
+/**
+ * Garantiza pestañas del mes (ventas + gastos) con encabezados.
+ * El stock de inventario NO se toca: sigue en la pestaña fija `Inventario`.
+ * Usado al entrar un mes nuevo (job programado / pull) y al sincronizar.
+ */
+export async function ensureMonthFinanceTabs(
+  sheets: sheets_v4.Sheets,
+  spreadsheetId: string,
+  isoDate: string,
+): Promise<{
+  gastosTitle: string;
+  ventasTitle: string;
+  created: string[];
+}> {
+  const {
+    gastosTitle,
+    ventasTitle,
+    gastosSheetId,
+    createdGastos,
+    createVentasIfNeeded,
+  } = await ensureGastosForInvoiceDate(sheets, spreadsheetId, isoDate);
+
+  const created: string[] = [];
+
+  if (createdGastos) {
+    await applyTableFormatting(
+      sheets,
+      spreadsheetId,
+      gastosSheetId,
+      gastosTitle,
+      2,
+      "gastos",
+      COL_COUNT,
+    );
+    created.push(gastosTitle);
+  }
+
+  const createdVentas = await createVentasIfNeeded();
+  if (createdVentas) {
+    const ids = await listSheetIds(sheets, spreadsheetId);
+    const ventasId = ids.get(ventasTitle);
+    if (ventasId !== undefined) {
+      await applyTableFormatting(
+        sheets,
+        spreadsheetId,
+        ventasId,
+        ventasTitle,
+        2,
+        "ventas",
+        VENTAS_HEADERS.length,
+      );
+    }
+    created.push(ventasTitle);
+  }
+
+  return {gastosTitle, ventasTitle, created};
+}
+
 function validatePayload(data: unknown): SyncReceiptPayload {
   const raw = (data ?? {}) as Record<string, unknown>;
-  const receiptId = typeof raw.receiptId === "string" ? raw.receiptId : "";
+  const receiptId = clampStr(
+    typeof raw.receiptId === "string" ? raw.receiptId.trim() : "",
+    128,
+  );
   const invoiceDate =
-    typeof raw.invoiceDate === "string" ? raw.invoiceDate : "";
-  const businessName =
-    typeof raw.businessName === "string" ? raw.businessName : "";
-  const area = typeof raw.area === "string" ? raw.area.trim() : "";
-  const categoria =
+    typeof raw.invoiceDate === "string" ? raw.invoiceDate.trim().slice(0, 32) : "";
+  const businessName = clampStr(
+    typeof raw.businessName === "string" ? raw.businessName.trim() : "",
+    120,
+  );
+  const area = clampStr(
+    typeof raw.area === "string" ? raw.area.trim() : "",
+    64,
+  );
+  const categoria = clampStr(
     (typeof raw.categoria === "string" && raw.categoria.trim()) ||
-    (typeof raw.category === "string" ? raw.category.trim() : "");
-  const proveedor =
+      (typeof raw.category === "string" ? raw.category.trim() : ""),
+    64,
+  );
+  const proveedor = clampStr(
     (typeof raw.proveedor === "string" && raw.proveedor.trim()) ||
-    (typeof raw.supplierName === "string" ? raw.supplierName.trim() : "");
-  const producto =
-    typeof raw.producto === "string" ? raw.producto.trim() : "";
-  const numeroFactura =
+      (typeof raw.supplierName === "string" ? raw.supplierName.trim() : ""),
+    200,
+  );
+  const producto = clampStr(
+    typeof raw.producto === "string" ? raw.producto.trim() : "",
+    500,
+  );
+  const numeroFactura = clampStr(
     (typeof raw.numeroFactura === "string" && raw.numeroFactura.trim()) ||
-    (typeof raw.invoiceNumber === "string" ? raw.invoiceNumber.trim() : "");
-  const formaPago =
-    typeof raw.formaPago === "string" ? raw.formaPago.trim() : "Efectivo";
+      (typeof raw.invoiceNumber === "string" ? raw.invoiceNumber.trim() : ""),
+    120,
+  );
+  const formaPago = clampStr(
+    typeof raw.formaPago === "string" ? raw.formaPago.trim() : "Efectivo",
+    64,
+  );
 
   if (!receiptId) {
     throw new HttpsError("invalid-argument", "receiptId es obligatorio.");
@@ -934,9 +1025,14 @@ function validatePayload(data: unknown): SyncReceiptPayload {
     receiptId,
     invoiceDate,
     businessId:
-      typeof raw.businessId === "string" ? raw.businessId.trim() : undefined,
+      typeof raw.businessId === "string"
+        ? clampStr(raw.businessId.trim(), 64)
+        : undefined,
     businessName,
-    grupo: typeof raw.grupo === "string" ? raw.grupo : "Gastos",
+    grupo: clampStr(
+      typeof raw.grupo === "string" ? raw.grupo : "Gastos",
+      64,
+    ),
     area,
     categoria,
     proveedor,
@@ -948,8 +1044,11 @@ function validatePayload(data: unknown): SyncReceiptPayload {
     valorGravado18: num(raw.valorGravado18),
     descuento: num(raw.descuento),
     attachmentUrl:
-      typeof raw.attachmentUrl === "string" ? raw.attachmentUrl : undefined,
-    notes: typeof raw.notes === "string" ? raw.notes : undefined,
+      typeof raw.attachmentUrl === "string"
+        ? clampStr(raw.attachmentUrl, 2000)
+        : undefined,
+    notes:
+      typeof raw.notes === "string" ? clampStr(raw.notes, 2000) : undefined,
   };
 }
 
@@ -965,6 +1064,13 @@ export const syncReceiptToSheet = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Se requiere autenticación.");
     }
+
+    const companyId =
+      typeof (request.data as {companyId?: string})?.companyId === "string" &&
+      (request.data as {companyId: string}).companyId.trim()
+        ? (request.data as {companyId: string}).companyId.trim()
+        : DEFAULT_COMPANY;
+    await assertActiveMember(request.auth.uid, companyId);
 
     try {
     const saJson =
@@ -1127,6 +1233,7 @@ export const formatReceiptSheet = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Se requiere autenticación.");
     }
+    await assertActiveMember(request.auth.uid, DEFAULT_COMPANY);
 
     const saJson = serviceAccountJsonParam.value().trim();
     if (!saJson) {
@@ -1214,16 +1321,28 @@ export type SyncIncomePayload = {
 
 function validateIncomePayload(data: unknown): SyncIncomePayload {
   const raw = (data ?? {}) as Record<string, unknown>;
-  const receiptId = typeof raw.receiptId === "string" ? raw.receiptId : "";
+  const receiptId = clampStr(
+    typeof raw.receiptId === "string" ? raw.receiptId.trim() : "",
+    128,
+  );
   const invoiceDate =
-    typeof raw.invoiceDate === "string" ? raw.invoiceDate : "";
-  const businessName =
-    typeof raw.businessName === "string" ? raw.businessName : "";
-  const cliente = typeof raw.cliente === "string" ? raw.cliente.trim() : "";
-  const numeroFactura =
-    typeof raw.numeroFactura === "string" ? raw.numeroFactura.trim() : "";
-  const descripcion =
-    typeof raw.descripcion === "string" ? raw.descripcion.trim() : "";
+    typeof raw.invoiceDate === "string" ? raw.invoiceDate.trim().slice(0, 32) : "";
+  const businessName = clampStr(
+    typeof raw.businessName === "string" ? raw.businessName.trim() : "",
+    120,
+  );
+  const cliente = clampStr(
+    typeof raw.cliente === "string" ? raw.cliente.trim() : "",
+    200,
+  );
+  const numeroFactura = clampStr(
+    typeof raw.numeroFactura === "string" ? raw.numeroFactura.trim() : "",
+    120,
+  );
+  const descripcion = clampStr(
+    typeof raw.descripcion === "string" ? raw.descripcion.trim() : "",
+    500,
+  );
 
   if (!receiptId || !invoiceDate || !businessName || !cliente) {
     throw new HttpsError(
@@ -1522,6 +1641,7 @@ export const syncIncomeToSheet = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Se requiere autenticación.");
     }
+    await assertActiveMember(request.auth.uid, DEFAULT_COMPANY);
 
     try {
     const saJson =
@@ -1669,6 +1789,7 @@ export const updateIncomeCollectionStatus = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Se requiere autenticación.");
     }
+    await assertActiveMember(request.auth.uid, DEFAULT_COMPANY);
     const saJson = serviceAccountJsonParam.value().trim();
     if (!saJson) {
       throw new HttpsError(
@@ -1778,6 +1899,7 @@ export const updateExpensePayableStatus = onCall(
     if (!request.auth) {
       throw new HttpsError("unauthenticated", "Se requiere autenticación.");
     }
+    await assertActiveMember(request.auth.uid, DEFAULT_COMPANY);
     const saJson = serviceAccountJsonParam.value().trim();
     if (!saJson) {
       throw new HttpsError(

@@ -2,22 +2,46 @@ import {getAuth} from "firebase-admin/auth";
 import {getFirestore, FieldValue} from "firebase-admin/firestore";
 import {onRequest} from "firebase-functions/v2/https";
 
+import {assertBootstrapHttp} from "../auth/bootstrapKey";
+
 const COMPANY_ID = "company_demo_hn";
 const BUSINESS_IDS = ["biz_comidas", "biz_tortilleria", "biz_sigua"];
-/** Clave de un solo uso para sembrar desde terminal (no es secreto de producción). */
-const BOOTSTRAP_KEY = "rp-one-seed-2026";
+const SUPER_ADMIN_EMAIL = "rpone@rpone.app";
 
 /**
- * HTTP: siembra compañía + members para todos los usuarios de Auth.
- * GET/POST ?key=rp-one-seed-2026
+ * HTTP POST: siembra compañía + members para usuarios de Auth.
+ * Body JSON:
+ *   { "confirm": true, "adminEmails": ["admin@…"], "key": "…" }
+ * - rpone@rpone.app → superAdmin
+ * - emails en adminEmails → admin
+ * - resto → cashier (nunca admin por defecto)
+ * Clave: Authorization Bearer / X-Bootstrap-Key / body.key (no query).
  */
 export const seedMembersHttp = onRequest(
   {region: "us-central1"},
   async (req, res) => {
-    const key = String(req.query.key ?? req.body?.key ?? "");
-    if (key !== BOOTSTRAP_KEY) {
-      res.status(403).json({error: "key inválida"});
+    if (!assertBootstrapHttp(req, res)) return;
+
+    const body = (req.body ?? {}) as {
+      confirm?: unknown;
+      adminEmails?: unknown;
+    };
+    if (body.confirm !== true) {
+      res.status(400).json({
+        error:
+          "Envía JSON { confirm: true, adminEmails?: string[] }. "
+          + "Sin confirm no se escriben members.",
+      });
       return;
+    }
+
+    const adminEmails = new Set<string>();
+    if (Array.isArray(body.adminEmails)) {
+      for (const e of body.adminEmails) {
+        if (typeof e === "string" && e.trim()) {
+          adminEmails.add(e.trim().toLowerCase());
+        }
+      }
     }
 
     const db = getFirestore();
@@ -82,7 +106,11 @@ export const seedMembersHttp = onRequest(
     for (const u of listed.users) {
       const email = (u.email ?? "").toLowerCase();
       const role =
-        email === "rpone@rpone.app" ? "superAdmin" : "admin";
+        email === SUPER_ADMIN_EMAIL
+          ? "superAdmin"
+          : adminEmails.has(email)
+            ? "admin"
+            : "cashier";
       await db.doc(`companies/${COMPANY_ID}/members/${u.uid}`).set(
         {
           uid: u.uid,

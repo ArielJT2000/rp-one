@@ -5,6 +5,8 @@ Colección raíz:
 ```
 companies/{companyId}
   businesses/{businessId}
+    inventory_items/{itemId}
+    inventory_movements/{movId}
   members/{uid}
   accounts/{accountId}
   categories/{categoryId}
@@ -13,6 +15,8 @@ companies/{companyId}
   documents/{documentId}
   transactions/{txId}
   payments/{paymentId}
+  incomes/{incomeId}
+  expenses/{expenseId}
   receivables/{id}
   payables/{id}
   cash_sessions/{id}
@@ -20,6 +24,8 @@ companies/{companyId}
   notifications/{id}
   settings/{id}
 ```
+
+Inventario activo en Pepsi (`biz_comidas`) y Tortillería (`biz_tortilleria`).
 
 ## Campos clave (negocio)
 

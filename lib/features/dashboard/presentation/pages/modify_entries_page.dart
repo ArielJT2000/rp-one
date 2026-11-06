@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/panel_nav.dart';
 import '../../../authentication/presentation/providers/auth_providers.dart';
+import '../../../receipts/data/receipt_sync_service.dart';
 import '../../../receipts/presentation/providers/receipts_provider.dart';
 import '../../../users/domain/entities/app_role.dart';
 import '../demo_panel_data.dart';
@@ -22,6 +23,7 @@ class ModifyEntriesPage extends ConsumerStatefulWidget {
 class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
+  bool _pulling = false;
 
   @override
   void initState() {
@@ -35,10 +37,27 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
     super.dispose();
   }
 
+  Future<void> _pullFromSheets() async {
+    if (_pulling) return;
+    setState(() => _pulling = true);
+    final result = await ReceiptSyncService().pullFromSheets();
+    if (!mounted) return;
+    setState(() => _pulling = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.message ?? (result.ok ? 'Listo' : 'Error')),
+        backgroundColor: result.ok ? null : AppColors.expense,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final canEdit = user?.can(AppPermission.editFinanceEntries) ?? false;
+    final canPullSheets =
+        user != null &&
+        (user.role == AppRole.admin || user.role == AppRole.superAdmin);
     final incomes = ref.watch(editableIncomesProvider);
     final expenses = ref.watch(editableExpensesProvider);
     final dateFmt = DateFormat('dd/MM/yyyy');
@@ -66,6 +85,23 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                         ),
                       ),
                     ),
+                    if (canPullSheets)
+                      IconButton(
+                        tooltip: 'Actualizar desde Sheets',
+                        onPressed: _pulling ? null : _pullFromSheets,
+                        icon: _pulling
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.cloud_download_outlined,
+                                color: AppColors.white,
+                              ),
+                      ),
                   ],
                 ),
               ),
@@ -77,7 +113,7 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                               user.role == AppRole.superAdmin)
                       ? 'Admin: corrige o anula cualquier factura.'
                       : 'Corrige o anula tus registros de los últimos '
-                          '$kFinanceEditWindowDays días.',
+                            '$kFinanceEditWindowDays días.',
                   style: const TextStyle(
                     color: AppColors.panelMuted,
                     fontSize: 14,
@@ -121,7 +157,8 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                             amount: formatLempiras(i.totalCents),
                             amountColor: AppColors.income,
                             byLabel: i.createdByName,
-                            onTap: () => context.push('/modificar-ingreso/${i.id}'),
+                            onTap: () =>
+                                context.push('/modificar-ingreso/${i.id}'),
                           );
                         },
                       ),

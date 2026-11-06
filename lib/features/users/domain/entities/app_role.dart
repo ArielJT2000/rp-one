@@ -55,6 +55,12 @@ enum AppPermission {
   viewAudit,
   /// Ajustes / configuración: solo superAdmin.
   manageSettings,
+  /// Ver catálogo e historial de inventario.
+  viewInventory,
+  /// Entradas, salidas y alta de productos.
+  manageInventory,
+  /// Ajuste libre de stock (puede forzar cantidad).
+  adjustInventory,
 }
 
 /// Matriz rol → permisos.
@@ -76,6 +82,9 @@ abstract final class RolePermissions {
       AppPermission.manageReceivables,
       AppPermission.viewAudit,
       AppPermission.manageSettings,
+      AppPermission.viewInventory,
+      AppPermission.manageInventory,
+      AppPermission.adjustInventory,
     },
     /// Todo lo operativo (incluye totales y modificar cualquier factura);
     /// sin Ajustes de sistema.
@@ -93,6 +102,9 @@ abstract final class RolePermissions {
       AppPermission.managePayables,
       AppPermission.manageReceivables,
       AppPermission.viewAudit,
+      AppPermission.viewInventory,
+      AppPermission.manageInventory,
+      AppPermission.adjustInventory,
     },
     /// Registrar ingreso / gasto y corregir los propios (30 días).
     AppRole.cashier: {
@@ -100,6 +112,8 @@ abstract final class RolePermissions {
       AppPermission.createIncome,
       AppPermission.createExpense,
       AppPermission.editFinanceEntries,
+      AppPermission.viewInventory,
+      AppPermission.manageInventory,
     },
   };
 

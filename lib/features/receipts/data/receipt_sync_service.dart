@@ -54,12 +54,10 @@ String sheetTabTitleForInvoice(DateTime invoiceDate, {String kind = 'gastos'}) {
 
 /// Sube archivo a Storage y llama a `syncReceiptToSheet`.
 class ReceiptSyncService {
-  ReceiptSyncService({
-    FirebaseStorage? storage,
-    FirebaseFunctions? functions,
-  })  : _storage = storage ?? FirebaseStorage.instance,
-        _functions = functions ??
-            FirebaseFunctions.instanceFor(region: 'us-central1');
+  ReceiptSyncService({FirebaseStorage? storage, FirebaseFunctions? functions})
+    : _storage = storage ?? FirebaseStorage.instance,
+      _functions =
+          functions ?? FirebaseFunctions.instanceFor(region: 'us-central1');
 
   final FirebaseStorage _storage;
   final FirebaseFunctions _functions;
@@ -139,8 +137,7 @@ class ReceiptSyncService {
 
     try {
       final invoiceIso = invoiceDateIsoLocal(invoiceDate);
-      final expectedTab =
-          sheetTabTitleForInvoice(invoiceDate, kind: 'ventas');
+      final expectedTab = sheetTabTitleForInvoice(invoiceDate, kind: 'ventas');
       final callable = _functions.httpsCallable(
         'syncIncomeToSheet',
         options: HttpsCallableOptions(timeout: const Duration(seconds: 30)),
@@ -327,8 +324,7 @@ class ReceiptSyncService {
       return const ReceiptSyncResult(
         savedLocally: true,
         syncedToSheets: false,
-        message:
-            'Guardado local. Sheets no configurado (modo demo).',
+        message: 'Guardado local. Sheets no configurado (modo demo).',
       );
     }
 
@@ -395,7 +391,9 @@ class ReceiptSyncService {
         message: 'Enviado · $destLabel · $sheetTitle',
       );
     } on FirebaseFunctionsException catch (e, st) {
-      debugPrint('syncReceiptToSheet Functions error: ${e.code} ${e.message}\n$st');
+      debugPrint(
+        'syncReceiptToSheet Functions error: ${e.code} ${e.message}\n$st',
+      );
       return ReceiptSyncResult(
         savedLocally: true,
         attachmentUrl: url,
@@ -414,4 +412,129 @@ class ReceiptSyncService {
       );
     }
   }
+
+  /// Importa ventas/gastos (y opcionalmente inventario) desde Sheets → app.
+  Future<SheetPullResult> pullFromSheets({String? yearMonth}) async {
+    if (!canSyncRemote) {
+      return const SheetPullResult(
+        ok: false,
+        message: 'Sheets no configurado (modo demo).',
+      );
+    }
+    try {
+      final callable = _functions.httpsCallable(
+        'pullSheetsNow',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 180)),
+      );
+      final resp = await callable.call(<String, dynamic>{
+        if (yearMonth != null) 'yearMonth': yearMonth,
+      });
+      final data = Map<String, dynamic>.from(resp.data as Map? ?? {});
+      final results = data['results'] as List<dynamic>? ?? const [];
+      var updated = 0;
+      var created = 0;
+      for (final r in results) {
+        if (r is! Map) continue;
+        final map = Map<String, dynamic>.from(r);
+        for (final key in ['ventas', 'gastos']) {
+          final block = map[key];
+          if (block is Map) {
+            updated += (block['updated'] as num?)?.toInt() ?? 0;
+            created += (block['created'] as num?)?.toInt() ?? 0;
+          }
+        }
+        final inv = map['inventory'];
+        if (inv is Map) {
+          final stock = inv['stock'];
+          final moves = inv['movements'];
+          if (stock is Map) {
+            updated += (stock['updated'] as num?)?.toInt() ?? 0;
+            created += (stock['created'] as num?)?.toInt() ?? 0;
+          }
+          if (moves is Map) {
+            updated += (moves['updated'] as num?)?.toInt() ?? 0;
+            created += (moves['created'] as num?)?.toInt() ?? 0;
+          }
+        }
+      }
+      return SheetPullResult(
+        ok: true,
+        updated: updated,
+        created: created,
+        message: 'Desde Sheets: $updated actualizados, $created nuevos.',
+      );
+    } on FirebaseFunctionsException catch (e, st) {
+      debugPrint('pullSheetsNow: ${e.code} ${e.message}\n$st');
+      return SheetPullResult(ok: false, message: e.message ?? e.code);
+    } catch (e, st) {
+      debugPrint('pullSheetsNow: $e\n$st');
+      return SheetPullResult(ok: false, message: '$e');
+    }
+  }
+
+  Future<SheetPullResult> importFinanceFromSheet({
+    required String businessId,
+    required String businessName,
+    String kind = 'all',
+    String? yearMonth,
+  }) async {
+    if (!canSyncRemote) {
+      return const SheetPullResult(
+        ok: false,
+        message: 'Sheets no configurado (modo demo).',
+      );
+    }
+    try {
+      final callable = _functions.httpsCallable(
+        'importFinanceFromSheet',
+        options: HttpsCallableOptions(timeout: const Duration(seconds: 120)),
+      );
+      final resp = await callable.call(<String, dynamic>{
+        'businessId': businessId,
+        'businessName': businessName,
+        'kind': kind,
+        if (yearMonth != null) 'yearMonth': yearMonth,
+      });
+      final data = Map<String, dynamic>.from(resp.data as Map? ?? {});
+      if (data['totals'] is Map) {
+        final t = Map<String, dynamic>.from(data['totals'] as Map);
+        final u = (t['updated'] as num?)?.toInt() ?? 0;
+        final c = (t['created'] as num?)?.toInt() ?? 0;
+        return SheetPullResult(
+          ok: true,
+          updated: u,
+          created: c,
+          message: 'Finanzas: $u actualizados, $c nuevos.',
+        );
+      }
+      final u = (data['updated'] as num?)?.toInt() ?? 0;
+      final c = (data['created'] as num?)?.toInt() ?? 0;
+      return SheetPullResult(
+        ok: true,
+        updated: u,
+        created: c,
+        message: 'Finanzas: $u actualizados, $c nuevos.',
+      );
+    } on FirebaseFunctionsException catch (e, st) {
+      debugPrint('importFinanceFromSheet: ${e.code} ${e.message}\n$st');
+      return SheetPullResult(ok: false, message: e.message ?? e.code);
+    } catch (e, st) {
+      debugPrint('importFinanceFromSheet: $e\n$st');
+      return SheetPullResult(ok: false, message: '$e');
+    }
+  }
+}
+
+class SheetPullResult {
+  const SheetPullResult({
+    required this.ok,
+    this.message,
+    this.updated = 0,
+    this.created = 0,
+  });
+
+  final bool ok;
+  final String? message;
+  final int updated;
+  final int created;
 }

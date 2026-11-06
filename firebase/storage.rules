@@ -1,10 +1,19 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Recibos y logos por compañía. Ajustar con custom claims / member check vía Functions.
+    function isCompanyMember(companyId) {
+      return request.auth != null
+        && firestore.exists(
+          /databases/(default)/documents/companies/$(companyId)/members/$(request.auth.uid)
+        )
+        && firestore.get(
+          /databases/(default)/documents/companies/$(companyId)/members/$(request.auth.uid)
+        ).data.active == true;
+    }
+
     match /companies/{companyId}/{allPaths=**} {
-      allow read: if request.auth != null;
-      allow write: if request.auth != null
+      allow read: if isCompanyMember(companyId);
+      allow write: if isCompanyMember(companyId)
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*|application/pdf');
     }

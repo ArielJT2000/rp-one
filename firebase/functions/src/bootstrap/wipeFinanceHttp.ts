@@ -1,11 +1,10 @@
 import {getFirestore} from "firebase-admin/firestore";
 import {onRequest} from "firebase-functions/v2/https";
 
+import {assertBootstrapHttp} from "../auth/bootstrapKey";
 import {clearAllBusinessSheetDataRows} from "../sheets/syncReceipt";
 
 const COMPANY_ID = "company_demo_hn";
-/** Misma clave de un solo uso que seedMembersHttp. */
-const BOOTSTRAP_KEY = "rp-one-seed-2026";
 
 async function deleteCollection(
   db: FirebaseFirestore.Firestore,
@@ -28,16 +27,23 @@ async function deleteCollection(
 }
 
 /**
- * HTTP: borra incomes + expenses y limpia filas de datos en los 3 Sheets.
- * GET/POST ?key=rp-one-seed-2026
- * Query opcional: sheets=0 para no tocar Google Sheets.
+ * HTTP POST: borra incomes + expenses y limpia filas de datos en los 3 Sheets.
+ * Body: { key?, sheets?: "0"|"1", confirm: true }
+ * Clave: Authorization Bearer / X-Bootstrap-Key / body.key (no query).
  */
 export const wipeFinanceHttp = onRequest(
-  {region: "us-central1", timeoutSeconds: 300},
+  {
+    region: "us-central1",
+    timeoutSeconds: 300,
+  },
   async (req, res) => {
-    const key = String(req.query.key ?? req.body?.key ?? "");
-    if (key !== BOOTSTRAP_KEY) {
-      res.status(403).json({error: "key inválida"});
+    if (!assertBootstrapHttp(req, res)) return;
+
+    const body = (req.body ?? {}) as {confirm?: unknown; sheets?: unknown};
+    if (body.confirm !== true) {
+      res.status(400).json({
+        error: "Envía JSON { confirm: true }. Operación destructiva.",
+      });
       return;
     }
 
@@ -51,8 +57,7 @@ export const wipeFinanceHttp = onRequest(
       `companies/${COMPANY_ID}/expenses`,
     );
 
-    const clearSheets =
-      String(req.query.sheets ?? req.body?.sheets ?? "1") !== "0";
+    const clearSheets = String(body.sheets ?? "1") !== "0";
     let sheetsResult: unknown = null;
     if (clearSheets) {
       try {
