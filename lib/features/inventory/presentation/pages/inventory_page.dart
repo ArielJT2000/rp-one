@@ -115,6 +115,13 @@ class _InventoryPageState extends ConsumerState<InventoryPage> {
                 : 'Insumos y productos del menú (pollo, bebidas…)',
             style: const TextStyle(color: AppColors.panelMuted),
           ),
+          const SizedBox(height: 6),
+          const Text(
+            'En Sheets: una sola pestaña «Inventario» por negocio '
+            '(Pepsi / Tortillería). Los movimientos se ven aquí en la app. '
+            'Sigua no usa inventario.',
+            style: TextStyle(color: AppColors.panelMuted, fontSize: 13),
+          ),
           const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,

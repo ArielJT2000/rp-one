@@ -1,5 +1,24 @@
 # Google Sheets — comprobantes RP One
 
+## Regla rápida (evitar confusión)
+
+| Lo que ves | Qué es |
+|------------|--------|
+| Archivo **«Sigua»** / **«Pepsi»** / **«Tortillería»** | El **libro** completo de ese negocio |
+| Pestaña `Noviembre 2026 ventas` | Donde caen los **ingresos** de ese mes |
+| Pestaña `Noviembre 2026 gastos` | Donde caen los **gastos** de ese mes |
+| Pestaña `Inventario` | **Única** pestaña de stock (Pepsi y Tortillería) |
+| Movimientos de inventario | Solo en la **app** (Firestore), no en Sheets |
+
+**No busques** una pestaña llamada «Sigua» o «Pepsi» para ver ventas: el nombre del negocio es el **archivo**, no la pestaña.  
+Si el panel de la app muestra L 17 250 y Sheets parece vacío, abre **`{Mes} {Año} ventas`** del mes de la factura (ej. `Noviembre 2026 ventas`).
+
+Ordenar / archivar pestañas huérfanas:
+
+```bash
+cd firebase/functions && node scripts/normalize-business-sheets.cjs
+```
+
 ## Estructura recomendada (la que usa la app)
 
 **Un Spreadsheet por negocio** (ya configurado):
@@ -10,18 +29,20 @@
 | Tortillería | `SPREADSHEET_ID_TORTILLERIA` |
 | Sigua | `SPREADSHEET_ID_SIGUA` |
 
-**Dentro de cada Spreadsheet:**
+**Dentro de cada Spreadsheet (orden canónico):**
 
 | Pestaña | Uso |
 |---------|-----|
+| `Inventario` | Stock actual (**solo Pepsi / Tortillería**) |
 | `Octubre 2026 gastos` | Gastos / comprobantes |
 | `Octubre 2026 ventas` | Ventas / ingresos |
-| `Inventario` | Stock actual (Pepsi / Tortillería) |
-| `Octubre 2026 inventario` | Log de entradas/salidas del mes |
+| `Noviembre 2026 gastos` | … |
+| `Noviembre 2026 ventas` | … |
 
 Ejemplo en Tortillería:
 
 ```text
+Inventario
 Octubre 2026 gastos
 Octubre 2026 ventas
 Noviembre 2026 gastos
@@ -31,13 +52,14 @@ Noviembre 2026 ventas
 
 Así evitas mezclar columnas distintas (Gastos tiene ISV 15/18, Área, etc.; Ventas tiene Cliente, Descripción, etc.) y sigues el mismo criterio que tu Excel mensual.
 
-**No hace falta** un Spreadsheet aparte solo para ventas: con la pestaña `… ventas` basta.
+**No hace falta** un Spreadsheet aparte solo para ventas: con la pestaña `… ventas` basta.  
+**Un solo Inventario por negocio** en Sheets; el historial de movimientos se ve en la app.
 
 **Mes nuevo (ventas / gastos):** se crean solas las pestañas `Mes Año ventas` y `Mes Año gastos` cuando:
 1. Registras el primer ingreso o gasto de ese mes en la app, o
 2. Corre el job `pullSheetsScheduled` (cada 15 min) / «Actualizar desde Sheets».
 
-**Inventario (stock):** la pestaña fija `Inventario` **no se recrea por mes**; el stock sigue vigente todo el año. Solo el log de movimientos usa pestañas mensuales (`Mes Año inventario`) al registrar una entrada/salida.
+**Inventario (stock):** una sola pestaña fija `Inventario` por negocio (Pepsi / Tortillería). Los movimientos se registran solo en la app.
 
 ## Columnas — Gastos
 
@@ -75,11 +97,9 @@ Reglas:
 
 Pestaña fija `Inventario`: se crea/actualiza al alta de producto o al mover stock (`syncInventoryToSheet`).
 
-## Columnas — Inventario movimientos (mensual)
+## Movimientos de inventario
 
-| Fecha | Producto | Tipo | Cantidad | Unidad | Motivo | Nota | Stock resultante | Usuario | ItemId | MovementId |
-
-Ej. `Noviembre 2026 inventario`. Solo Pepsi y Tortillería (Sigua no tiene inventario en app).
+Solo en la app (Firestore). Ya no se crean pestañas `Mes Año inventario` en Sheets.
 
 ## Setup
 

@@ -28,13 +28,10 @@ class InventoryBusinessIdNotifier extends Notifier<String> {
 final inventoryItemsProvider = StreamProvider<List<InventoryItem>>((ref) {
   final repo = ref.watch(inventoryRepositoryProvider);
   final businessId = ref.watch(inventoryBusinessIdProvider);
-  final companyId = AppConstants.companyDemoId;
-
-  if (businessId == InventoryBusinessIds.tortilleria) {
-    Future.microtask(() => repo.ensureTortilleriaSeed(companyId));
-  }
-
-  return repo.watchItems(companyId: companyId, businessId: businessId);
+  return repo.watchItems(
+    companyId: AppConstants.companyDemoId,
+    businessId: businessId,
+  );
 });
 
 final inventoryItemByIdProvider = Provider.family<InventoryItem?, String>((

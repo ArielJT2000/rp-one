@@ -7,13 +7,12 @@ import {
   listSheetIds,
   readServiceAccountJson,
   resolveSpreadsheetTarget,
-  sheetTitleFromDate,
 } from "./syncReceipt";
 
 const DEFAULT_COMPANY = "company_demo_hn";
 const STOCK_TITLE = "Inventario";
 
-/** Columnas de la pestaña fija de stock. */
+/** Columnas de la pestaña fija de stock (única pestaña de inventario en Sheets). */
 export const INVENTORY_STOCK_HEADERS = [
   "Producto",
   "Unidad",
@@ -25,37 +24,10 @@ export const INVENTORY_STOCK_HEADERS = [
   "Actualizado",
 ];
 
-/** Columnas del log mensual de movimientos. */
-export const INVENTORY_MOVE_HEADERS = [
-  "Fecha",
-  "Producto",
-  "Tipo",
-  "Cantidad",
-  "Unidad",
-  "Motivo",
-  "Nota",
-  "Stock resultante",
-  "Usuario",
-  "ItemId",
-  "MovementId",
-];
-
 const ITEM_ID_COL = "G"; // Inventario!G = ItemId
-const MOVE_ID_COL = "K"; // movimientos!K = MovementId
 
 function clampStr(value: string, max: number): string {
   return value.length <= max ? value : value.slice(0, max);
-}
-
-function isoDateToSheetSerial(iso: string): number | string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso.trim());
-  if (!m) return iso;
-  const y = Number(m[1]);
-  const month = Number(m[2]);
-  const d = Number(m[3]);
-  const utc = Date.UTC(y, month - 1, d);
-  const epoch = Date.UTC(1899, 11, 30);
-  return (utc - epoch) / 86400000;
 }
 
 async function ensureSheetWithHeaders(
@@ -264,94 +236,15 @@ export const syncInventoryToSheet = onCall(
       });
     }
 
-    let movementSheetTitle: string | null = null;
-    const hasMovement =
-      typeof data.movementId === "string" && data.movementId.trim().length > 0;
-    if (hasMovement) {
-      const movementId = clampStr(String(data.movementId).trim(), 128);
-      const moveType = clampStr(
-        typeof data.moveType === "string" ? data.moveType.trim() : "",
-        32,
-      );
-      const moveQty = Number(data.moveQuantity ?? 0);
-      const reason = clampStr(
-        typeof data.reason === "string" ? data.reason.trim() : "",
-        200,
-      );
-      const note = clampStr(
-        typeof data.note === "string" ? data.note.trim() : "",
-        2000,
-      );
-      const userLabel = clampStr(
-        typeof data.userLabel === "string" ? data.userLabel.trim() : "",
-        120,
-      );
-      const moveDateIso = clampStr(
-        typeof data.moveDateIso === "string"
-          ? data.moveDateIso.trim()
-          : updatedAtIso.slice(0, 10),
-        32,
-      );
-      if (!Number.isFinite(moveQty) || moveQty <= 0) {
-        throw new HttpsError("invalid-argument", "moveQuantity inválido.");
-      }
-
-      movementSheetTitle = sheetTitleFromDate(moveDateIso, "inventario");
-      await ensureSheetWithHeaders(
-        sheets,
-        spreadsheetId,
-        movementSheetTitle,
-        INVENTORY_MOVE_HEADERS,
-      );
-
-      const already = await findRowById(
-        sheets,
-        spreadsheetId,
-        movementSheetTitle,
-        MOVE_ID_COL,
-        movementId,
-      );
-      if (already == null) {
-        const typeLabel =
-          moveType === "in"
-            ? "Entrada"
-            : moveType === "out"
-              ? "Salida"
-              : moveType === "adjust"
-                ? "Ajuste"
-                : moveType;
-        await sheets.spreadsheets.values.append({
-          spreadsheetId,
-          range: `'${movementSheetTitle}'!A:K`,
-          valueInputOption: "USER_ENTERED",
-          insertDataOption: "INSERT_ROWS",
-          requestBody: {
-            values: [
-              [
-                isoDateToSheetSerial(moveDateIso),
-                name,
-                typeLabel,
-                moveQty,
-                unit,
-                reason,
-                note,
-                quantityOnHand,
-                userLabel,
-                itemId,
-                movementId,
-              ],
-            ],
-          },
-        });
-      }
-    }
+    // Movimientos viven solo en Firestore/app. En Sheets queda UNA pestaña
+    // «Inventario» (stock) por negocio — sin logs mensuales.
 
     return {
       status: "ok",
       businessKey,
       spreadsheetId,
       stockSheet: STOCK_TITLE,
-      movementSheet: movementSheetTitle,
+      movementSheet: null,
       upsertedItemId: itemId,
     };
   },

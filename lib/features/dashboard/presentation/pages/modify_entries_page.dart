@@ -24,6 +24,7 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   bool _pulling = false;
+  bool _pushing = false;
 
   @override
   void initState() {
@@ -38,11 +39,26 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
   }
 
   Future<void> _pullFromSheets() async {
-    if (_pulling) return;
+    if (_pulling || _pushing) return;
     setState(() => _pulling = true);
     final result = await ReceiptSyncService().pullFromSheets();
     if (!mounted) return;
     setState(() => _pulling = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(result.message ?? (result.ok ? 'Listo' : 'Error')),
+        backgroundColor: result.ok ? null : AppColors.expense,
+      ),
+    );
+  }
+
+  Future<void> _pushIncomesToSheets() async {
+    if (_pulling || _pushing) return;
+    setState(() => _pushing = true);
+    final incomes = ref.read(editableIncomesProvider);
+    final result = await ReceiptSyncService().pushIncomesToSheets(incomes);
+    if (!mounted) return;
+    setState(() => _pushing = false);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(result.message ?? (result.ok ? 'Listo' : 'Error')),
@@ -85,10 +101,30 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                         ),
                       ),
                     ),
-                    if (canPullSheets)
+                    if (canPullSheets) ...[
+                      IconButton(
+                        tooltip: 'Reenviar ingresos a Sheets',
+                        onPressed: (_pulling || _pushing)
+                            ? null
+                            : _pushIncomesToSheets,
+                        icon: _pushing
+                            ? const SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.cloud_upload_outlined,
+                                color: AppColors.white,
+                              ),
+                      ),
                       IconButton(
                         tooltip: 'Actualizar desde Sheets',
-                        onPressed: _pulling ? null : _pullFromSheets,
+                        onPressed: (_pulling || _pushing)
+                            ? null
+                            : _pullFromSheets,
                         icon: _pulling
                             ? const SizedBox(
                                 width: 22,
@@ -102,6 +138,7 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                                 color: AppColors.white,
                               ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -111,7 +148,8 @@ class _ModifyEntriesPageState extends ConsumerState<ModifyEntriesPage>
                   user != null &&
                           (user.role == AppRole.admin ||
                               user.role == AppRole.superAdmin)
-                      ? 'Admin: corrige o anula cualquier factura.'
+                      ? 'Admin: corrige o anula. Subir = app→Sheets '
+                            '(«Mes Año ventas»). Bajar = Sheets→app.'
                       : 'Corrige o anula tus registros de los últimos '
                             '$kFinanceEditWindowDays días.',
                   style: const TextStyle(

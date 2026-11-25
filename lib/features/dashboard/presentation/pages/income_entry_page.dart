@@ -75,11 +75,11 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
   int get _subtotalCents =>
       _exemptCents + _taxed15Cents + _taxed18Cents - _discountCents;
   int get _liveTotal => IncomeEntry.computeTotalCents(
-        exemptCents: _exemptCents,
-        taxed15Cents: _taxed15Cents,
-        taxed18Cents: _taxed18Cents,
-        discountCents: _discountCents,
-      );
+    exemptCents: _exemptCents,
+    taxed15Cents: _taxed15Cents,
+    taxed18Cents: _taxed18Cents,
+    discountCents: _discountCents,
+  );
 
   Future<DateTime?> _pickAnyDate({
     required DateTime initial,
@@ -163,9 +163,7 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
       _toast('Selecciona el negocio.');
       return;
     }
-    if (_pickedLabel == null ||
-        _pickedBytes == null ||
-        _pickedBytes!.isEmpty) {
+    if (_pickedLabel == null || _pickedBytes == null || _pickedBytes!.isEmpty) {
       _toast('Adjunta la foto de la factura.');
       return;
     }
@@ -206,7 +204,9 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
       final attachmentBytes = _pickedBytes!;
       final isv = _isv15Cents + _isv18Cents;
 
-      final entry = ref.read(incomesProvider.notifier).add(
+      final entry = ref
+          .read(incomesProvider.notifier)
+          .add(
             businessId: business.id,
             businessName: business.name,
             cliente: cliente,
@@ -319,7 +319,7 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
     final selectedScope = ref.watch(businessSelectionProvider);
     final canIncome =
         ref.watch(currentUserProvider)?.can(AppPermission.createIncome) ??
-            false;
+        false;
 
     if (_businessId == null && selectedScope != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -358,16 +358,14 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Se guarda en la pestaña de ventas del mes de la factura '
-                  '(tabla verde).',
+                  'En Google Sheets abre el archivo del negocio (Pepsi, '
+                  'Tortillería o Sigua) y la pestaña del mes — no una '
+                  'pestaña con el nombre del negocio.',
                   style: TextStyle(color: AppColors.panelMuted, fontSize: 15),
                 ),
                 const SizedBox(height: 12),
                 _DestinoBanner(
-                  label: sheetTabTitleForInvoice(
-                    _invoiceDate,
-                    kind: 'ventas',
-                  ),
+                  label: sheetTabTitleForInvoice(_invoiceDate, kind: 'ventas'),
                 ),
                 if (!canIncome) ...[
                   const SizedBox(height: 16),
@@ -670,7 +668,8 @@ class _IncomeEntryPageState extends ConsumerState<IncomeEntryPage> {
                   onPressed: (!canIncome || _saving)
                       ? null
                       : businessesAsync.maybeWhen(
-                          data: (b) => () => _submit(b),
+                          data: (b) =>
+                              () => _submit(b),
                           orElse: () => null,
                         ),
                   style: FilledButton.styleFrom(
@@ -708,7 +707,9 @@ class _DestinoBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.panelCard,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF1F8A4C).withValues(alpha: 0.5)),
+        border: Border.all(
+          color: const Color(0xFF1F8A4C).withValues(alpha: 0.5),
+        ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -721,13 +722,23 @@ class _DestinoBanner extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'Destino: $label',
-                style: const TextStyle(
-                  color: AppColors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pestaña: $label',
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Archivo Sheets del negocio → pestaña del mes',
+                    style: TextStyle(color: AppColors.panelMuted, fontSize: 12),
+                  ),
+                ],
               ),
             ),
           ],
@@ -885,8 +896,10 @@ class _ReadOnlyMoney extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = NumberFormat.currency(symbol: 'L ', decimalDigits: 2)
-        .format(cents / 100);
+    final value = NumberFormat.currency(
+      symbol: 'L ',
+      decimalDigits: 2,
+    ).format(cents / 100);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1008,11 +1021,7 @@ class _AttachButton extends StatelessWidget {
 }
 
 class _FileChip extends StatelessWidget {
-  const _FileChip({
-    required this.label,
-    required this.onClear,
-    this.bytes,
-  });
+  const _FileChip({required this.label, required this.onClear, this.bytes});
 
   final String label;
   final Uint8List? bytes;

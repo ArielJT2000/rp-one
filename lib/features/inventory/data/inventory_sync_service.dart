@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../../core/services/firebase_bootstrap.dart';
 import '../domain/inventory_item.dart';
 
-/// Sync inventario → Google Sheets (pestaña Inventario + Mes Año inventario).
+/// Sync inventario → Google Sheets (una sola pestaña «Inventario» por negocio).
 class InventorySyncService {
   InventorySyncService({FirebaseFunctions? functions})
     : _functions =
@@ -26,7 +26,7 @@ class InventorySyncService {
     return '$y-$m-$day';
   }
 
-  /// Actualiza stock; si hay movimiento, también append al log mensual.
+  /// Actualiza stock en Sheets. Los movimientos quedan solo en la app.
   Future<void> syncItem({
     required String businessId,
     required InventoryItem item,
@@ -74,7 +74,7 @@ class InventorySyncService {
     }
   }
 
-  /// Trae stock + movimientos del mes desde Google Sheets → Firestore.
+  /// Trae stock desde la pestaña «Inventario» → Firestore.
   Future<InventoryImportResult> importFromSheet({
     required String businessId,
     String? yearMonth,

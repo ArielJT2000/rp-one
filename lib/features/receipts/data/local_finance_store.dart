@@ -16,6 +16,9 @@ class LocalFinanceStore {
   static const _receiptsKey = 'rp_one_receipts_v1';
   static const _incomesKey = 'rp_one_incomes_v1';
 
+  /// Bump al limpiar datos locales antes de producción.
+  static const productionWipeKey = 'rp_one_wipe_panel_2026_11_24_prod';
+
   static SharedPreferences? _prefs;
 
   static Future<void> init() async {
@@ -65,16 +68,12 @@ class LocalFinanceStore {
   }
 
   static Future<void> saveReceipts(List<ReceiptVoucher> receipts) async {
-    final encoded = jsonEncode([
-      for (final r in receipts) receiptToJson(r),
-    ]);
+    final encoded = jsonEncode([for (final r in receipts) receiptToJson(r)]);
     await _p.setString(_receiptsKey, encoded);
   }
 
   static Future<void> saveIncomes(List<IncomeEntry> incomes) async {
-    final encoded = jsonEncode([
-      for (final i in incomes) incomeToJson(i),
-    ]);
+    final encoded = jsonEncode([for (final i in incomes) incomeToJson(i)]);
     await _p.setString(_incomesKey, encoded);
   }
 
@@ -114,13 +113,13 @@ class LocalFinanceStore {
   }
 
   static Map<String, dynamic> _paymentToJson(SettlementPayment p) => {
-        'id': p.id,
-        'amountCents': p.amountCents,
-        'paidAt': p.paidAt.toIso8601String(),
-        if (p.attachmentLabel != null) 'attachmentLabel': p.attachmentLabel,
-        if (p.attachmentUrl != null) 'attachmentUrl': p.attachmentUrl,
-        if (p.notes != null) 'notes': p.notes,
-      };
+    'id': p.id,
+    'amountCents': p.amountCents,
+    'paidAt': p.paidAt.toIso8601String(),
+    if (p.attachmentLabel != null) 'attachmentLabel': p.attachmentLabel,
+    if (p.attachmentUrl != null) 'attachmentUrl': p.attachmentUrl,
+    if (p.notes != null) 'notes': p.notes,
+  };
 
   static SettlementPayment _paymentFromJson(Map<String, dynamic> j) {
     return SettlementPayment(
@@ -134,45 +133,45 @@ class LocalFinanceStore {
   }
 
   static Map<String, dynamic> _receiptToJson(ReceiptVoucher r) => {
-        'id': r.id,
-        'businessId': r.businessId,
-        'businessName': r.businessName,
-        'supplierName': r.supplierName,
-        if (r.rtn != null) 'rtn': r.rtn,
-        'invoiceNumber': r.invoiceNumber,
-        'invoiceDate': r.invoiceDate.toIso8601String(),
-        'area': r.area.name,
-        'category': r.category.name,
-        'paymentMethod': r.paymentMethod.name,
-        'product': r.product,
-        'exemptCents': r.exemptCents,
-        'taxed15Cents': r.taxed15Cents,
-        'taxed18Cents': r.taxed18Cents,
-        'discountCents': r.discountCents,
-        'totalCents': r.totalCents,
-        'attachmentLabel': r.attachmentLabel,
-        if (r.notes != null) 'notes': r.notes,
-        'createdAt': r.createdAt.toIso8601String(),
-        if (r.attachmentUrl != null) 'attachmentUrl': r.attachmentUrl,
-        'isPdf': r.isPdf,
-        'isPayable': r.isPayable,
-        if (r.dueDate != null) 'dueDate': r.dueDate!.toIso8601String(),
-        if (r.settledAt != null) 'settledAt': r.settledAt!.toIso8601String(),
-        if (r.createdByUid != null) 'createdByUid': r.createdByUid,
-        if (r.createdByName != null) 'createdByName': r.createdByName,
-        if (r.voidedAt != null) 'voidedAt': r.voidedAt!.toIso8601String(),
-        if (r.voidedByUid != null) 'voidedByUid': r.voidedByUid,
-        if (r.voidReason != null) 'voidReason': r.voidReason,
-        'payments': [for (final p in r.payments) _paymentToJson(p)],
-        'lines': [
-          for (final line in r.lines)
-            {
-              'description': line.description,
-              'quantity': line.quantity,
-              'unitPriceCents': line.unitPriceCents,
-            },
-        ],
-      };
+    'id': r.id,
+    'businessId': r.businessId,
+    'businessName': r.businessName,
+    'supplierName': r.supplierName,
+    if (r.rtn != null) 'rtn': r.rtn,
+    'invoiceNumber': r.invoiceNumber,
+    'invoiceDate': r.invoiceDate.toIso8601String(),
+    'area': r.area.name,
+    'category': r.category.name,
+    'paymentMethod': r.paymentMethod.name,
+    'product': r.product,
+    'exemptCents': r.exemptCents,
+    'taxed15Cents': r.taxed15Cents,
+    'taxed18Cents': r.taxed18Cents,
+    'discountCents': r.discountCents,
+    'totalCents': r.totalCents,
+    'attachmentLabel': r.attachmentLabel,
+    if (r.notes != null) 'notes': r.notes,
+    'createdAt': r.createdAt.toIso8601String(),
+    if (r.attachmentUrl != null) 'attachmentUrl': r.attachmentUrl,
+    'isPdf': r.isPdf,
+    'isPayable': r.isPayable,
+    if (r.dueDate != null) 'dueDate': r.dueDate!.toIso8601String(),
+    if (r.settledAt != null) 'settledAt': r.settledAt!.toIso8601String(),
+    if (r.createdByUid != null) 'createdByUid': r.createdByUid,
+    if (r.createdByName != null) 'createdByName': r.createdByName,
+    if (r.voidedAt != null) 'voidedAt': r.voidedAt!.toIso8601String(),
+    if (r.voidedByUid != null) 'voidedByUid': r.voidedByUid,
+    if (r.voidReason != null) 'voidReason': r.voidReason,
+    'payments': [for (final p in r.payments) _paymentToJson(p)],
+    'lines': [
+      for (final line in r.lines)
+        {
+          'description': line.description,
+          'quantity': line.quantity,
+          'unitPriceCents': line.unitPriceCents,
+        },
+    ],
+  };
 
   static ReceiptVoucher _receiptFromJson(Map<String, dynamic> j) {
     final linesRaw = j['lines'] as List<dynamic>? ?? const [];
@@ -185,14 +184,17 @@ class LocalFinanceStore {
       rtn: j['rtn'] as String?,
       invoiceNumber: j['invoiceNumber'] as String? ?? '',
       invoiceDate:
-          DateTime.tryParse(j['invoiceDate'] as String? ?? '') ?? DateTime.now(),
-      area: _enumByName(ExpenseArea.values, j['area'] as String?) ??
+          DateTime.tryParse(j['invoiceDate'] as String? ?? '') ??
+          DateTime.now(),
+      area:
+          _enumByName(ExpenseArea.values, j['area'] as String?) ??
           ExpenseArea.produccion,
-      category: _enumByName(ReceiptCategory.values, j['category'] as String?) ??
+      category:
+          _enumByName(ReceiptCategory.values, j['category'] as String?) ??
           ReceiptCategory.otros,
       paymentMethod:
           _enumByName(PaymentMethod.values, j['paymentMethod'] as String?) ??
-              PaymentMethod.efectivo,
+          PaymentMethod.efectivo,
       product: j['product'] as String? ?? '',
       exemptCents: (j['exemptCents'] as num?)?.toInt() ?? 0,
       taxed15Cents: (j['taxed15Cents'] as num?)?.toInt() ?? 0,
@@ -233,33 +235,33 @@ class LocalFinanceStore {
   }
 
   static Map<String, dynamic> _incomeToJson(IncomeEntry i) => {
-        'id': i.id,
-        'businessId': i.businessId,
-        'businessName': i.businessName,
-        'cliente': i.cliente,
-        'invoiceNumber': i.invoiceNumber,
-        'invoiceDate': i.invoiceDate.toIso8601String(),
-        'description': i.description,
-        'exemptCents': i.exemptCents,
-        'taxed15Cents': i.taxed15Cents,
-        'taxed18Cents': i.taxed18Cents,
-        'discountCents': i.discountCents,
-        'isvCents': i.isvCents,
-        'totalCents': i.totalCents,
-        'isPendingCollection': i.isPendingCollection,
-        if (i.dueDate != null) 'dueDate': i.dueDate!.toIso8601String(),
-        if (i.collectedAt != null) 'collectedAt': i.collectedAt!.toIso8601String(),
-        if (i.notes != null) 'notes': i.notes,
-        if (i.attachmentLabel != null) 'attachmentLabel': i.attachmentLabel,
-        if (i.attachmentUrl != null) 'attachmentUrl': i.attachmentUrl,
-        if (i.createdByUid != null) 'createdByUid': i.createdByUid,
-        if (i.createdByName != null) 'createdByName': i.createdByName,
-        if (i.voidedAt != null) 'voidedAt': i.voidedAt!.toIso8601String(),
-        if (i.voidedByUid != null) 'voidedByUid': i.voidedByUid,
-        if (i.voidReason != null) 'voidReason': i.voidReason,
-        'createdAt': i.createdAt.toIso8601String(),
-        'payments': [for (final p in i.payments) _paymentToJson(p)],
-      };
+    'id': i.id,
+    'businessId': i.businessId,
+    'businessName': i.businessName,
+    'cliente': i.cliente,
+    'invoiceNumber': i.invoiceNumber,
+    'invoiceDate': i.invoiceDate.toIso8601String(),
+    'description': i.description,
+    'exemptCents': i.exemptCents,
+    'taxed15Cents': i.taxed15Cents,
+    'taxed18Cents': i.taxed18Cents,
+    'discountCents': i.discountCents,
+    'isvCents': i.isvCents,
+    'totalCents': i.totalCents,
+    'isPendingCollection': i.isPendingCollection,
+    if (i.dueDate != null) 'dueDate': i.dueDate!.toIso8601String(),
+    if (i.collectedAt != null) 'collectedAt': i.collectedAt!.toIso8601String(),
+    if (i.notes != null) 'notes': i.notes,
+    if (i.attachmentLabel != null) 'attachmentLabel': i.attachmentLabel,
+    if (i.attachmentUrl != null) 'attachmentUrl': i.attachmentUrl,
+    if (i.createdByUid != null) 'createdByUid': i.createdByUid,
+    if (i.createdByName != null) 'createdByName': i.createdByName,
+    if (i.voidedAt != null) 'voidedAt': i.voidedAt!.toIso8601String(),
+    if (i.voidedByUid != null) 'voidedByUid': i.voidedByUid,
+    if (i.voidReason != null) 'voidReason': i.voidReason,
+    'createdAt': i.createdAt.toIso8601String(),
+    'payments': [for (final p in i.payments) _paymentToJson(p)],
+  };
 
   static IncomeEntry _incomeFromJson(Map<String, dynamic> j) {
     final paymentsRaw = j['payments'] as List<dynamic>? ?? const [];
@@ -269,10 +271,12 @@ class LocalFinanceStore {
     final discount = (j['discountCents'] as num?)?.toInt() ?? 0;
     // Compat: ingresos viejos solo tenían exempt + isv.
     final legacyIsv = (j['isvCents'] as num?)?.toInt() ?? 0;
-    final hasBreakdown = j.containsKey('taxed15Cents') ||
+    final hasBreakdown =
+        j.containsKey('taxed15Cents') ||
         j.containsKey('taxed18Cents') ||
         j.containsKey('discountCents');
-    final total = (j['totalCents'] as num?)?.toInt() ??
+    final total =
+        (j['totalCents'] as num?)?.toInt() ??
         (hasBreakdown
             ? IncomeEntry.computeTotalCents(
                 exemptCents: exempt,
@@ -289,7 +293,8 @@ class LocalFinanceStore {
       cliente: j['cliente'] as String? ?? '',
       invoiceNumber: j['invoiceNumber'] as String? ?? '',
       invoiceDate:
-          DateTime.tryParse(j['invoiceDate'] as String? ?? '') ?? DateTime.now(),
+          DateTime.tryParse(j['invoiceDate'] as String? ?? '') ??
+          DateTime.now(),
       description: j['description'] as String? ?? '',
       exemptCents: exempt,
       // Si solo había ISV manual, lo tratamos como exento+ISV ya en total;

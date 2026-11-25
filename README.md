@@ -49,7 +49,7 @@ Documentación Sheets: `docs/google-sheets.md`. Estructura Firestore: `docs/fire
 
 **Excel local:** en el panel (admin+) → Descargar Excel. No depende de Google Sheets.
 
-**Inventario:** Pepsi y Tortillería (nav Inventario). Sync a Sheets: pestaña `Inventario` + `Mes Año inventario`. Sigua no tiene inventario en esta fase.
+**Inventario:** Pepsi y Tortillería (nav Inventario). Sync a Sheets: una sola pestaña `Inventario` por negocio. Movimientos solo en la app. Sigua no tiene inventario.
 
 ### Utilidades HTTP (`BOOTSTRAP_KEY` en `firebase/functions/.env`)
 

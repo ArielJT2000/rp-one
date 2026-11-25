@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 
 import '../../../core/services/firebase_bootstrap.dart';
+import '../domain/income_entry.dart';
 import '../domain/receipt_voucher.dart';
 
 /// Resultado de sincronizar un comprobante (Storage + Google Sheets).
@@ -411,6 +412,67 @@ class ReceiptSyncService {
         message: 'Guardado local. No se pudo sincronizar Sheets ($e).',
       );
     }
+  }
+
+  /// Reenvía un ingreso ya guardado a la pestaña "{Mes} {Año} ventas".
+  Future<ReceiptSyncResult> pushIncomeEntry(IncomeEntry entry) {
+    return syncIncomeToGoogleSheets(
+      receiptId: entry.id,
+      invoiceDate: entry.invoiceDate,
+      businessId: entry.businessId,
+      businessName: entry.businessName,
+      cliente: entry.cliente,
+      numeroFactura: entry.invoiceNumber,
+      descripcion: entry.description,
+      exemptCents: entry.exemptCents,
+      taxed15Cents: entry.taxed15Cents,
+      taxed18Cents: entry.taxed18Cents,
+      discountCents: entry.discountCents,
+      isvCents: entry.isvCents,
+      totalCents: entry.totalCents,
+      notes: entry.notes,
+      attachmentUrl: entry.attachmentUrl,
+      voided: entry.isVoided,
+    );
+  }
+
+  /// Reenvía varios ingresos a Sheets (útil si el sync en segundo plano falló).
+  Future<SheetPullResult> pushIncomesToSheets(List<IncomeEntry> entries) async {
+    if (!canSyncRemote) {
+      return const SheetPullResult(
+        ok: false,
+        message: 'Sheets no configurado (modo demo).',
+      );
+    }
+    var ok = 0;
+    var fail = 0;
+    String? lastError;
+    for (final e in entries) {
+      if (e.isVoided) continue;
+      final r = await pushIncomeEntry(e);
+      if (r.syncedToSheets) {
+        ok++;
+      } else {
+        fail++;
+        lastError = r.message;
+      }
+    }
+    if (fail == 0) {
+      return SheetPullResult(
+        ok: true,
+        updated: ok,
+        message:
+            'Reenviados $ok ingresos a Sheets '
+            '(pestaña «Mes Año ventas» de cada negocio).',
+      );
+    }
+    return SheetPullResult(
+      ok: ok > 0,
+      updated: ok,
+      message:
+          'Reenviados $ok. Fallaron $fail'
+          '${lastError != null ? ': $lastError' : '.'}',
+    );
   }
 
   /// Importa ventas/gastos (y opcionalmente inventario) desde Sheets → app.

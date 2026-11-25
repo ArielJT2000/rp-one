@@ -2025,12 +2025,25 @@ const MIGRATE_BUSINESSES = [
   {businessId: "biz_sigua", businessName: "Sigua", altIds: [] as string[]},
 ] as const;
 
+const INVENTARIO_STOCK_HEADERS = [
+  "Producto",
+  "Unidad",
+  "Stock",
+  "Minimo",
+  "Categoria",
+  "Activo",
+  "ItemId",
+  "Actualizado",
+] as const;
+
 /**
  * Limpia filas de datos (deja encabezados) en pestañas gastos/ventas
- * de los 3 spreadsheets. Usado por wipeFinanceHttp.
+ * e Inventario; oculta logs mensuales «Mes Año inventario».
+ * Usado por wipeFinanceHttp.
  */
 export async function clearAllBusinessSheetDataRows(): Promise<{
   cleared: Array<{businessKey: string; tabs: string[]}>;
+  archivedInventoryLogs: Array<{businessKey: string; tabs: string[]}>;
 }> {
   const saJson =
     serviceAccountJsonParam.value().trim() ||
@@ -2040,6 +2053,8 @@ export async function clearAllBusinessSheetDataRows(): Promise<{
   }
   const sheets = await getSheetsClient(saJson);
   const cleared: Array<{businessKey: string; tabs: string[]}> = [];
+  const archivedInventoryLogs: Array<{businessKey: string; tabs: string[]}> =
+    [];
 
   for (const hint of MIGRATE_BUSINESSES) {
     const {key: businessKey, spreadsheetId} = resolveSpreadsheetTarget({
@@ -2048,8 +2063,46 @@ export async function clearAllBusinessSheetDataRows(): Promise<{
     });
     const ids = await listSheetIds(sheets, spreadsheetId);
     const tabs: string[] = [];
-    for (const title of ids.keys()) {
+    const archived: string[] = [];
+    const hideRequests: sheets_v4.Schema$Request[] = [];
+
+    for (const [title, sheetId] of ids.entries()) {
       const lower = title.toLowerCase();
+
+      // Logs mensuales → ocultar (queda solo «Inventario»).
+      if (
+        lower.endsWith(" inventario") &&
+        !title.startsWith("_Archivo")
+      ) {
+        hideRequests.push({
+          updateSheetProperties: {
+            properties: {
+              sheetId,
+              title: `_Archivo · ${title}`.slice(0, 100),
+              hidden: true,
+            },
+            fields: "title,hidden",
+          },
+        });
+        archived.push(title);
+        continue;
+      }
+
+      if (title === "Inventario") {
+        await sheets.spreadsheets.values.clear({
+          spreadsheetId,
+          range: `'${title}'!A2:H1000`,
+        });
+        await writeHeaders(
+          sheets,
+          spreadsheetId,
+          title,
+          INVENTARIO_STOCK_HEADERS,
+        );
+        tabs.push(title);
+        continue;
+      }
+
       if (!lower.includes("gastos") && !lower.includes("ventas")) continue;
       const isVentas = lower.includes("ventas");
       const endCol = isVentas ? VENTAS_RECEIPT_ID_COL : "R";
@@ -2058,7 +2111,6 @@ export async function clearAllBusinessSheetDataRows(): Promise<{
         spreadsheetId,
         range: `'${title}'!A2:${endCol}1000`,
       });
-      // Reafirma encabezados.
       await writeHeaders(
         sheets,
         spreadsheetId,
@@ -2067,9 +2119,18 @@ export async function clearAllBusinessSheetDataRows(): Promise<{
       );
       tabs.push(title);
     }
+
+    if (hideRequests.length) {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {requests: hideRequests},
+      });
+    }
+
     cleared.push({businessKey, tabs});
+    archivedInventoryLogs.push({businessKey, tabs: archived});
   }
-  return {cleared};
+  return {cleared, archivedInventoryLogs};
 }
 
 /**

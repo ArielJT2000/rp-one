@@ -20,7 +20,7 @@ import '../../domain/receipt_category.dart';
 import '../../domain/receipt_voucher.dart';
 
 /// Debe coincidir con la clave de wipe en [main.dart].
-const kPanelWipeFlagKey = 'rp_one_wipe_panel_2026_10_23e';
+const kPanelWipeFlagKey = LocalFinanceStore.productionWipeKey;
 
 /// PNG 1×1 válido (placeholder hasta que el usuario suba una foto real).
 Uint8List demoReceiptImageBytes() {
@@ -71,11 +71,11 @@ class ReceiptsNotifier extends Notifier<List<ReceiptVoucher>> {
     return loaded;
   }
 
-  FinanceCloudRepository get _cloud =>
-      ref.read(financeCloudRepositoryProvider);
+  FinanceCloudRepository get _cloud => ref.read(financeCloudRepositoryProvider);
 
   void _bindCloud(String? companyId) {
-    final can = companyId != null &&
+    final can =
+        companyId != null &&
         companyId.isNotEmpty &&
         _cloud.isAvailable &&
         !ref.read(authRepositoryProvider).isDemoMode;
@@ -107,12 +107,14 @@ class ReceiptsNotifier extends Notifier<List<ReceiptVoucher>> {
     }
     if (_boundCompanyId != companyId) return;
     _cloudSub?.cancel();
-    _cloudSub = _cloud.watchExpenses(companyId).listen(
-      _mergeFromCloud,
-      onError: (Object e, StackTrace st) {
-        debugPrint('watchExpenses: $e\n$st');
-      },
-    );
+    _cloudSub = _cloud
+        .watchExpenses(companyId)
+        .listen(
+          _mergeFromCloud,
+          onError: (Object e, StackTrace st) {
+            debugPrint('watchExpenses: $e\n$st');
+          },
+        );
   }
 
   void _mergeFromCloud(List<ReceiptVoucher> remote) {
@@ -283,7 +285,8 @@ class ReceiptsNotifier extends Notifier<List<ReceiptVoucher>> {
       notes: notes,
     );
     final updatedPayments = [...current.payments, payment];
-    final remaining = current.totalCents -
+    final remaining =
+        current.totalCents -
         updatedPayments.fold<int>(0, (s, p) => s + p.amountCents);
     final fullyPaid = remaining <= 0;
 
@@ -309,8 +312,8 @@ class ReceiptsNotifier extends Notifier<List<ReceiptVoucher>> {
 
 final receiptsProvider =
     NotifierProvider<ReceiptsNotifier, List<ReceiptVoucher>>(
-  ReceiptsNotifier.new,
-);
+      ReceiptsNotifier.new,
+    );
 
 final receiptByIdProvider = Provider.family<ReceiptVoucher?, String>((ref, id) {
   final list = ref.watch(receiptsProvider);
@@ -353,11 +356,11 @@ class IncomesNotifier extends Notifier<List<IncomeEntry>> {
     return loaded;
   }
 
-  FinanceCloudRepository get _cloud =>
-      ref.read(financeCloudRepositoryProvider);
+  FinanceCloudRepository get _cloud => ref.read(financeCloudRepositoryProvider);
 
   void _bindCloud(String? companyId) {
-    final can = companyId != null &&
+    final can =
+        companyId != null &&
         companyId.isNotEmpty &&
         _cloud.isAvailable &&
         !ref.read(authRepositoryProvider).isDemoMode;
@@ -389,12 +392,14 @@ class IncomesNotifier extends Notifier<List<IncomeEntry>> {
     }
     if (_boundCompanyId != companyId) return;
     _cloudSub?.cancel();
-    _cloudSub = _cloud.watchIncomes(companyId).listen(
-      _mergeFromCloud,
-      onError: (Object e, StackTrace st) {
-        debugPrint('watchIncomes: $e\n$st');
-      },
-    );
+    _cloudSub = _cloud
+        .watchIncomes(companyId)
+        .listen(
+          _mergeFromCloud,
+          onError: (Object e, StackTrace st) {
+            debugPrint('watchIncomes: $e\n$st');
+          },
+        );
   }
 
   void _mergeFromCloud(List<IncomeEntry> remote) {
@@ -548,7 +553,8 @@ class IncomesNotifier extends Notifier<List<IncomeEntry>> {
     );
 
     final updatedPayments = [...current.payments, payment];
-    final remaining = current.totalCents -
+    final remaining =
+        current.totalCents -
         updatedPayments.fold<int>(0, (s, p) => s + p.amountCents);
     final fullyPaid = remaining <= 0;
 
@@ -578,76 +584,90 @@ class IncomesNotifier extends Notifier<List<IncomeEntry>> {
   }
 }
 
-final incomesProvider =
-    NotifierProvider<IncomesNotifier, List<IncomeEntry>>(IncomesNotifier.new);
+final incomesProvider = NotifierProvider<IncomesNotifier, List<IncomeEntry>>(
+  IncomesNotifier.new,
+);
 
 /// Cobros abiertos filtrados por alcance del panel (Pepsi / Tortillería / Sigua).
 final openPendingIncomesProvider =
     Provider.family<List<IncomeEntry>, FinancePanelScope>((ref, scope) {
-  final list = ref
-      .watch(incomesProvider)
-      .where((i) => i.isOpenPending && scope.matchesBusinessId(i.businessId))
-      .toList()
-    ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
-  return list;
-});
+      final list =
+          ref
+              .watch(incomesProvider)
+              .where(
+                (i) => i.isOpenPending && scope.matchesBusinessId(i.businessId),
+              )
+              .toList()
+            ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
+      return list;
+    });
 
 /// Gastos a crédito / fiado aún abiertos.
 final openPayableExpensesProvider =
     Provider.family<List<ReceiptVoucher>, FinancePanelScope>((ref, scope) {
-  final list = ref
-      .watch(receiptsProvider)
-      .where((e) => e.isOpenPayable && scope.matchesBusinessId(e.businessId))
-      .toList()
-    ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
-  return list;
-});
+      final list =
+          ref
+              .watch(receiptsProvider)
+              .where(
+                (e) => e.isOpenPayable && scope.matchesBusinessId(e.businessId),
+              )
+              .toList()
+            ..sort((a, b) => b.invoiceDate.compareTo(a.invoiceDate));
+      return list;
+    });
 
 /// Créditos abiertos con fecha a pagar vencida o por vencer (≤ 3 días).
 final creditDueRemindersProvider = Provider<List<ReceiptVoucher>>((ref) {
-  final list = ref
-      .watch(receiptsProvider)
-      .where((e) => e.isOpenPayable && e.dueDate != null && e.isDueSoon)
-      .toList()
-    ..sort((a, b) {
-      final da = a.daysUntilDue ?? 999;
-      final db = b.daysUntilDue ?? 999;
-      return da.compareTo(db);
-    });
+  final list =
+      ref
+          .watch(receiptsProvider)
+          .where((e) => e.isOpenPayable && e.dueDate != null && e.isDueSoon)
+          .toList()
+        ..sort((a, b) {
+          final da = a.daysUntilDue ?? 999;
+          final db = b.daysUntilDue ?? 999;
+          return da.compareTo(db);
+        });
   return list;
 });
 
 /// Créditos vencidos (fecha a pagar ya pasó).
 final overdueCreditsProvider =
     Provider.family<List<ReceiptVoucher>, FinancePanelScope>((ref, scope) {
-  final list = ref
-      .watch(receiptsProvider)
-      .where(
-        (e) =>
-            e.isOpenPayable &&
-            e.isOverdue &&
-            scope.matchesBusinessId(e.businessId),
-      )
-      .toList()
-    ..sort((a, b) => (a.daysUntilDue ?? 0).compareTo(b.daysUntilDue ?? 0));
-  return list;
-});
+      final list =
+          ref
+              .watch(receiptsProvider)
+              .where(
+                (e) =>
+                    e.isOpenPayable &&
+                    e.isOverdue &&
+                    scope.matchesBusinessId(e.businessId),
+              )
+              .toList()
+            ..sort(
+              (a, b) => (a.daysUntilDue ?? 0).compareTo(b.daysUntilDue ?? 0),
+            );
+      return list;
+    });
 
 /// Cobros pendientes vencidos (fecha de cobro ya pasó).
 final overdueCollectionsProvider =
     Provider.family<List<IncomeEntry>, FinancePanelScope>((ref, scope) {
-  final list = ref
-      .watch(incomesProvider)
-      .where(
-        (e) =>
-            e.isOpenPending &&
-            e.isOverdue &&
-            scope.matchesBusinessId(e.businessId),
-      )
-      .toList()
-    ..sort((a, b) => (a.daysUntilDue ?? 0).compareTo(b.daysUntilDue ?? 0));
-  return list;
-});
+      final list =
+          ref
+              .watch(incomesProvider)
+              .where(
+                (e) =>
+                    e.isOpenPending &&
+                    e.isOverdue &&
+                    scope.matchesBusinessId(e.businessId),
+              )
+              .toList()
+            ..sort(
+              (a, b) => (a.daysUntilDue ?? 0).compareTo(b.daysUntilDue ?? 0),
+            );
+      return list;
+    });
 
 const kFinanceEditWindowDays = 30;
 
@@ -684,18 +704,19 @@ final editableIncomesProvider = Provider<List<IncomeEntry>>((ref) {
   if (user == null || !user.can(AppPermission.editFinanceEntries)) {
     return const [];
   }
-  final list = ref
-      .watch(incomesProvider)
-      .where(
-        (i) => canEditFinanceRecord(
-          user: user,
-          createdByUid: i.createdByUid,
-          createdAt: i.createdAt,
-          isVoided: i.isVoided,
-        ),
-      )
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list =
+      ref
+          .watch(incomesProvider)
+          .where(
+            (i) => canEditFinanceRecord(
+              user: user,
+              createdByUid: i.createdByUid,
+              createdAt: i.createdAt,
+              isVoided: i.isVoided,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });
 
@@ -705,17 +726,18 @@ final editableExpensesProvider = Provider<List<ReceiptVoucher>>((ref) {
   if (user == null || !user.can(AppPermission.editFinanceEntries)) {
     return const [];
   }
-  final list = ref
-      .watch(receiptsProvider)
-      .where(
-        (e) => canEditFinanceRecord(
-          user: user,
-          createdByUid: e.createdByUid,
-          createdAt: e.createdAt,
-          isVoided: e.isVoided,
-        ),
-      )
-      .toList()
-    ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  final list =
+      ref
+          .watch(receiptsProvider)
+          .where(
+            (e) => canEditFinanceRecord(
+              user: user,
+              createdByUid: e.createdByUid,
+              createdAt: e.createdAt,
+              isVoided: e.isVoided,
+            ),
+          )
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   return list;
 });

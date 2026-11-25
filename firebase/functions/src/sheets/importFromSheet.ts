@@ -152,13 +152,6 @@ function notesSuggestPending(notes: string, kind: "cobro" | "pagar"): boolean {
   return t.includes("por pagar") || t.includes("crédito") || t.includes("credito");
 }
 
-function mapMoveType(label: string): "in" | "out" | "adjust" {
-  const t = label.trim().toLowerCase();
-  if (t.startsWith("sal") || t === "out") return "out";
-  if (t.startsWith("aj") || t === "adjust") return "adjust";
-  return "in";
-}
-
 async function readSheetRows(
   sheets: sheets_v4.Sheets,
   spreadsheetId: string,
@@ -457,17 +450,10 @@ export async function importInventoryTabs(opts: {
     .collection("businesses")
     .doc(opts.businessId)
     .collection("inventory_items");
-  const movesCol = db
-    .collection("companies")
-    .doc(companyId)
-    .collection("businesses")
-    .doc(opts.businessId)
-    .collection("inventory_movements");
 
   const stock = emptyCounts();
   const movements = emptyCounts();
   const ids = await listSheetIds(sheets, spreadsheetId);
-  const nameToItemId = new Map<string, string>();
 
   if (ids.has(STOCK_TITLE)) {
     const rows = await readSheetRows(sheets, spreadsheetId, STOCK_TITLE, "H");
@@ -496,7 +482,6 @@ export async function importInventoryTabs(opts: {
         itemId = randomUUID();
         await writeCell(sheets, spreadsheetId, STOCK_TITLE, "G", i + 2, itemId);
       }
-      nameToItemId.set(name.toLowerCase(), itemId);
 
       const ref = itemsCol.doc(itemId);
       const existing = await ref.get();
@@ -524,123 +509,7 @@ export async function importInventoryTabs(opts: {
     }
   }
 
-  const mid = yearMonthToIsoMid(opts.yearMonth);
-  const movementSheet = sheetTitleFromDate(mid, "inventario");
-  let movementSheetUsed: string | null = null;
-
-  if (ids.has(movementSheet)) {
-    movementSheetUsed = movementSheet;
-    const rows = await readSheetRows(
-      sheets,
-      spreadsheetId,
-      movementSheet,
-      "K",
-    );
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i] ?? [];
-      const productName = cell(row, 1);
-      if (!productName) {
-        movements.skipped++;
-        continue;
-      }
-      const type = mapMoveType(cell(row, 2));
-      const quantity = Math.abs(parseQty(row[3]));
-      if (!(quantity > 0) && type !== "adjust") {
-        movements.skipped++;
-        continue;
-      }
-      const unit = cell(row, 4) || "und";
-      const reason = cell(row, 5) || "Otro";
-      const note = cell(row, 6) || undefined;
-      const resultingQty = parseQty(row[7]);
-      const userLabel = cell(row, 8) || undefined;
-      let itemId = cell(row, 9);
-      let movementId = cell(row, 10);
-      const moveDate = parseSheetDate(row[0], mid.slice(0, 10));
-
-      if (!itemId) {
-        itemId = nameToItemId.get(productName.toLowerCase()) ?? "";
-      }
-      if (!itemId) {
-        // Crear ítem mínimo si no existe en stock sheet
-        itemId = randomUUID();
-        await itemsCol.doc(itemId).set({
-          id: itemId,
-          businessId: opts.businessId,
-          name: productName,
-          unit,
-          quantityOnHand: Number.isFinite(resultingQty) ? resultingQty : 0,
-          reorderLevel: 0,
-          active: true,
-          source: "sheet",
-          createdAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-          syncedFromSheetAt: FieldValue.serverTimestamp(),
-        });
-        nameToItemId.set(productName.toLowerCase(), itemId);
-        await writeCell(
-          sheets,
-          spreadsheetId,
-          movementSheet,
-          "J",
-          i + 2,
-          itemId,
-        );
-      } else if (!cell(row, 9)) {
-        await writeCell(
-          sheets,
-          spreadsheetId,
-          movementSheet,
-          "J",
-          i + 2,
-          itemId,
-        );
-      }
-
-      const isNewMove = !movementId;
-      if (isNewMove) {
-        const newRef = movesCol.doc();
-        movementId = newRef.id;
-        await writeCell(
-          sheets,
-          spreadsheetId,
-          movementSheet,
-          "K",
-          i + 2,
-          movementId,
-        );
-      }
-
-      const ref = movesCol.doc(movementId);
-      const existing = await ref.get();
-      const payload: Record<string, unknown> = {
-        id: movementId,
-        itemId,
-        businessId: opts.businessId,
-        type,
-        quantity: quantity || 0,
-        reason,
-        createdByUid: "sheet-import",
-        createdAt: `${moveDate}T12:00:00.000`,
-        source: "sheet",
-        syncedFromSheetAt: FieldValue.serverTimestamp(),
-      };
-      if (note) payload.note = note;
-      if (userLabel) payload.createdByName = userLabel;
-      if (Number.isFinite(resultingQty)) payload.resultingQty = resultingQty;
-      // unit is denormalized for table display
-      payload.unit = unit;
-      payload.productName = productName;
-
-      if (!existing.exists) {
-        await ref.set(payload);
-        movements.created++;
-      } else {
-        await ref.set(payload, {merge: true});
-        movements.updated++;
-      }
-    }
-  }
+  // Movimientos: solo Firestore/app. Sheets = 1 pestaña «Inventario».
 
   return {
     stock,
@@ -648,7 +517,7 @@ export async function importInventoryTabs(opts: {
     spreadsheetId,
     businessKey,
     stockSheet: STOCK_TITLE,
-    movementSheet: movementSheetUsed,
+    movementSheet: null,
   };
 }
 

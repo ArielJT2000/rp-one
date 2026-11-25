@@ -6,6 +6,8 @@ import {clearAllBusinessSheetDataRows} from "../sheets/syncReceipt";
 
 const COMPANY_ID = "company_demo_hn";
 
+const INVENTORY_BUSINESSES = ["biz_comidas", "biz_tortilleria"] as const;
+
 async function deleteCollection(
   db: FirebaseFirestore.Firestore,
   path: string,
@@ -27,9 +29,10 @@ async function deleteCollection(
 }
 
 /**
- * HTTP POST: borra incomes + expenses y limpia filas de datos en los 3 Sheets.
- * Body: { key?, sheets?: "0"|"1", confirm: true }
+ * HTTP POST: limpia producción (finanzas + inventario) y Sheets.
+ * Body: { confirm: true, sheets?: "0"|"1" }
  * Clave: Authorization Bearer / X-Bootstrap-Key / body.key (no query).
+ * NO borra: Auth, members, businesses, company config.
  */
 export const wipeFinanceHttp = onRequest(
   {
@@ -57,6 +60,19 @@ export const wipeFinanceHttp = onRequest(
       `companies/${COMPANY_ID}/expenses`,
     );
 
+    const inventory: Record<string, {items: number; movements: number}> = {};
+    for (const biz of INVENTORY_BUSINESSES) {
+      const items = await deleteCollection(
+        db,
+        `companies/${COMPANY_ID}/businesses/${biz}/inventory_items`,
+      );
+      const movements = await deleteCollection(
+        db,
+        `companies/${COMPANY_ID}/businesses/${biz}/inventory_movements`,
+      );
+      inventory[biz] = {items, movements};
+    }
+
     const clearSheets = String(body.sheets ?? "1") !== "0";
     let sheetsResult: unknown = null;
     if (clearSheets) {
@@ -72,7 +88,7 @@ export const wipeFinanceHttp = onRequest(
     res.json({
       status: "ok",
       companyId: COMPANY_ID,
-      deleted: {incomes, expenses},
+      deleted: {incomes, expenses, inventory},
       sheets: sheetsResult,
     });
   },
